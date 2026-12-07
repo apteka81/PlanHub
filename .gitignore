@@ -1,0 +1,23 @@
+# Gradle & Build
+.gradle/
+build/
+**/build/
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
+
+# Secrets / Keys
+*.jks
+*.keystore
+secrets.properties
