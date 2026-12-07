@@ -1,0 +1,154 @@
+name: Build Native Apps (Android APK & Linux)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Android APK (aarch64)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Rust toolchain (aarch64-linux-android)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK 27 & Platform 34
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Initialize Tauri Android project & inject CalendarContract bridge
+        run: |
+          npx tauri android init --ci --skip-targets-install
+          npx tauri icon public/logo.svg
+          node scripts/setup-tauri-android-bridge.mjs
+
+      - name: Build installable Android APK (arm64 / Galaxy S20)
+        run: npx tauri android build --apk --debug --target aarch64 --ci
+
+      - name: Collect APK artifact
+        run: |
+          mkdir -p release-artifacts/android
+          APK_FILE=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          echo "Found APK: $APK_FILE"
+          cp "$APK_FILE" release-artifacts/android/DayDock-android-arm64.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daydock-android-apk
+          path: release-artifacts/android/DayDock-android-arm64.apk
+          retention-days: 30
+
+  build-linux-desktop:
+    name: Linux (.deb & .AppImage)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            pkg-config \
+            build-essential
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build Linux .deb and .AppImage packages
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: npx tauri build --bundles deb,appimage
+
+      - name: Collect Linux artifacts
+        run: |
+          mkdir -p release-artifacts/linux
+          find src-tauri/target/release/bundle/deb -name "*.deb" -exec cp {} release-artifacts/linux/ \;
+          find src-tauri/target/release/bundle/appimage -name "*.AppImage" -exec cp {} release-artifacts/linux/ \;
+          ls -lh release-artifacts/linux/
+
+      - name: Upload Linux bundles artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daydock-linux-bundles
+          path: release-artifacts/linux/*
+          retention-days: 30
+
+  publish-release:
+    name: Publish GitHub Release (Tags)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-android-apk, build-linux-desktop]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-downloads
+
+      - name: Create GitHub Release with APK, deb, and AppImage
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-downloads/daydock-android-apk/*.apk
+            release-downloads/daydock-linux-bundles/*.deb
+            release-downloads/daydock-linux-bundles/*.AppImage

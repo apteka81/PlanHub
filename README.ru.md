@@ -48,12 +48,20 @@
 
 ## Модульная экосистема
 
-В DayDock встроены четыре универсальных модуля (`src/core/plugins/`), которые можно свободно включать и настраивать в разделе **Модули и Настройки**:
+В DayDock встроены пять универсальных модулей (`src/core/plugins/`), которые можно свободно включать и настраивать в разделе **Модули и Настройки**:
 
 - **Сквозные блоки и шаблоны длительности (Overnight & Shift Templates)** — поддержка событий, переходящих через полночь, и настраиваемых пресетов длительности (например: `8ч`, `12ч`, `24ч`).
 - **Буферы времени «До» и «После» (Event Buffers)** — настраиваемые интервалы вокруг события на подготовку, дорогу или отдых прямо на сетке дня.
 - **Пользовательские слои и пространства (Custom Contexts & Shared Layers)** — создавайте любые контексты (*Работа*, *Личное*, *Общее*) со своими цветами и быстрой фильтрацией.
 - **Умный импорт расписания (Smart Schedule Importer)** — универсальный разбор таблиц, CSV и скриншотов расписаний по заданному фильтру (ключевому слову) и шаблону события.
+- **Государственные праздники (Offline-First)** — автоматическое определение языка и страны пользователя (`Intl.Locale` / Tauri OS) и офлайн-слой праздников (`date-holidays`) с переключением в 1 клик.
+
+## Нативные сборки Tauri 2.0 (Linux и Android), синхронизация и миграция
+
+- **Linux (`.deb` / `.AppImage`) и Android (`.apk`):** кроссплатформенная оболочка **Tauri 2.0** (`src-tauri/`) с автоматической облачной сборкой в [GitHub Actions](https://github.com/apteka81/PlanHub/actions/workflows/release-builds.yml).
+- **Автопоиск хранилищ Obsidian:** автоматическое обнаружение папок с `.obsidian/` на Linux (`~/.config/obsidian/obsidian.json`, `~/Documents`, `~/Notes`, `~/Obsidian`) и Android (`/storage/emulated/0/`) с выбором: подключить двустороннюю синхронизацию `.md` или импортировать копию.
+- **Синхронизация с NAS / папкой и WebDAV:** синхронизация заметок и `events.json` через локальную/примонтированную сетевую папку (`/mnt`, `gvfs`) или напрямую по **WebDAV** (Synology, Nextcloud, TrueNAS) без монтирования в ОС. При офлайн-конфликтах автоматически сохраняется копия `note.conflict-YYYY-MM-DD.md`.
+- **Мастер миграции календарей:** перенос событий с защитой от дубликатов из системных календарей Android (`CalendarContract` — Google, Samsung, Яндекс, DAVx5), календарей Linux (GNOME/Evolution, Thunderbird, KOrganizer), файлов `.ics` и по ссылкам ICS/CalDAV.
 
 ### Как написать свой модуль
 
@@ -95,7 +103,7 @@ export const focusTagPlugin: DayDockPlugin = {
 
 ## Быстрый старт
 
-Требуется **Node.js 20+**.
+Требуется **Node.js 20+** (и Rust / Android NDK для локальной нативной сборки).
 
 ```bash
 git clone https://github.com/apteka81/PlanHub.git daydock && cd daydock
@@ -103,11 +111,19 @@ npm install
 npm run dev
 ```
 
-Сборка для продакшена:
+Сборка нативных пакетов локально:
 
 ```bash
-npm run build
+# Linux (.deb и .AppImage)
+npx tauri build --bundles deb,appimage
+
+# Android (.apk, arm64)
+npx tauri android init --ci
+npm run tauri:android:setup
+npx tauri android build --apk --debug --target aarch64
 ```
+
+Готовые сборки **Android `.apk`** и **Linux `.deb` / `.AppImage`** автоматически собираются при каждом пуше в `main` во вкладке **Actions → Build Native Apps (Android APK & Linux) → Artifacts**.
 
 ---
 
@@ -115,8 +131,9 @@ npm run build
 
 - [x] Базовый календарь (День, Неделя, Месяц, Список) и минималистичная карточка события (Progressive Disclosure)
 - [x] Markdown-редактор CodeMirror 6 с YAML Frontmatter, `[[Вики-ссылками]]` и обратными ссылками
-- [x] Персистентный `PluginManager`, 4 универсальных встроенных модуля и локализация RU / EN
-- [x] Светлая, Тёмная и AMOLED Black темы + демо-песочница с очисткой в один клик
+- [x] Персистентный `PluginManager`, 5 универсальных встроенных модулей, авто-локализация и офлайн-праздники
+- [x] Кроссплатформенная оболочка **Tauri 2.0** (Linux `.deb`/`.AppImage` и Android `.apk` в GitHub Actions)
+- [x] Автопоиск Obsidian Vault, синхронизация с NAS/WebDAV и Мастер миграции календарей
 - [ ] Полноценный PWA оффлайн-режим (Service Worker)
 - [ ] Нативные сборки через **Tauri 2.0** (Android, Linux, macOS, Windows)
 - [ ] Локальный OCR / Vision-импорт таблиц со скриншотов
