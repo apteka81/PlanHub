@@ -8,7 +8,7 @@ import {
   updateSetting,
 } from './db/database';
 import { getDefaultSettings } from './db/seedData';
-import { ActiveView, DayDockPlugin, Event, Note, UserSettings } from './types';
+import { ActiveView, DayDockPlugin, Event, Note, ObsidianVault, UserSettings } from './types';
 import { getTranslations } from './i18n/translations';
 import { pluginManager } from './core/pluginSystem';
 import {
@@ -17,8 +17,11 @@ import {
   EVENT_BUFFERS_PLUGIN_ID,
   OVERNIGHT_TEMPLATES_PLUGIN_ID,
   parseDurationPresets,
+  PUBLIC_HOLIDAYS_PLUGIN_ID,
   SCHEDULE_IMPORTER_PLUGIN_ID,
 } from './core/plugins';
+import { discoverObsidianVaultsNative } from './services/tauriBridge';
+import { importObsidianVaultCopy, syncWithLocalFolder } from './services/syncService';
 
 import { Navbar } from './components/layout/Navbar';
 import { BottomNav } from './components/layout/BottomNav';
@@ -27,6 +30,7 @@ import { NotesView } from './components/notes/NotesView';
 import { SettingsView } from './components/settings/SettingsView';
 import { EventModal } from './components/modals/EventModal';
 import { ScheduleImporterModal } from './components/modals/ScheduleImporterModal';
+import { CalendarMigrationModal } from './components/modals/CalendarMigrationModal';
 
 const VALID_VIEWS: ActiveView[] = ['day', 'week', 'month', 'list', 'notes', 'settings'];
 
@@ -35,16 +39,23 @@ export const App: React.FC = () => {
   const [settings, setSettings] = useState<UserSettings>(getDefaultSettings());
   const [plugins, setPlugins] = useState<DayDockPlugin[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [discoveredVaults, setDiscoveredVaults] = useState<ObsidianVault[]>([]);
 
   // Modals
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Event | undefined>(undefined);
   const [slotStartTime, setSlotStartTime] = useState<string | undefined>(undefined);
   const [isImporterModalOpen, setIsImporterModalOpen] = useState(false);
+  const [isMigrationModalOpen, setIsMigrationModalOpen] = useState(false);
 
   // Reactive IndexedDB Queries
   const events = useLiveQuery(() => db.events.toArray()) || [];
   const notes = useLiveQuery(() => db.notes.toArray()) || [];
+
+  const scanForObsidianVaults = async () => {
+    const vaults = await discoverObsidianVaultsNative();
+    setDiscoveredVaults(vaults);
+  };
 
   useEffect(() => {
     const unsubscribe = pluginManager.subscribe(() => {
@@ -80,19 +91,20 @@ export const App: React.FC = () => {
 
       setSettings(loadedSettings);
 
-      // Register built-in modules with persisted configs
       for (const plugin of builtInPlugins) {
         pluginManager.registerPlugin(plugin, persistedConfigs.get(plugin.id));
       }
       setPlugins([...pluginManager.getPlugins()]);
       setIsReady(true);
+
+      // Background auto-discovery of Obsidian vaults on Linux / Android
+      scanForObsidianVaults().catch(() => null);
     }
 
     init();
     return unsubscribe;
   }, []);
 
-  // Sync HTML root class with theme so scrollbars & browser chrome match
   useEffect(() => {
     const root = document.documentElement;
     root.classList.remove('light', 'dark', 'amoled');
@@ -136,7 +148,6 @@ export const App: React.FC = () => {
     }
   };
 
-  // Event handlers
   const handleSaveEvent = async (event: Event) => {
     const processed = pluginManager.runEventCreateHooks(event);
     await db.events.put(processed);
@@ -153,7 +164,6 @@ export const App: React.FC = () => {
     }
   };
 
-  // Note handlers
   const handleSaveNote = async (note: Note) => {
     const processed = pluginManager.runNoteSaveHooks(note);
     await db.notes.put(processed);
@@ -162,7 +172,11 @@ export const App: React.FC = () => {
   const handleCreateNote = async (customTitle?: string) => {
     const t = getTranslations(settings.language);
     const title = customTitle?.trim() || t.notes.untitledNote;
-    const slug = title.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '-').replace(/^-|-$/g, '') || 'untitled';
+    const slug =
+      title
+        .toLowerCase()
+        .replace(/[^a-z0-9а-яё]+/gi, '-')
+        .replace(/^-|-$/g, '') || 'untitled';
     const newNote: Note = {
       id: `note-${Date.now()}`,
       title,
@@ -201,12 +215,43 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleConnectObsidianVault = async (vault: ObsidianVault) => {
+    await handleUpdateSettings({
+      dismissedObsidianPrompt: true,
+      syncConfig: {
+        ...settings.syncConfig,
+        mode: 'folder',
+        folderPath: vault.path,
+        connectedVaultName: vault.name,
+      },
+    });
+    const res = await syncWithLocalFolder(vault.path);
+    if (res.success) {
+      await handleUpdateSettings({
+        syncConfig: {
+          ...settings.syncConfig,
+          mode: 'folder',
+          folderPath: vault.path,
+          connectedVaultName: vault.name,
+          lastSyncedAt: new Date().toISOString(),
+        },
+      });
+    }
+  };
+
+  const handleImportObsidianVault = async (vault: ObsidianVault) => {
+    await importObsidianVaultCopy(vault.path);
+    await handleUpdateSettings({ dismissedObsidianPrompt: true });
+  };
+
   // Active module states
+  const holidaysPlugin = plugins.find((p) => p.id === PUBLIC_HOLIDAYS_PLUGIN_ID);
   const templatesPlugin = plugins.find((p) => p.id === OVERNIGHT_TEMPLATES_PLUGIN_ID);
   const buffersPlugin = plugins.find((p) => p.id === EVENT_BUFFERS_PLUGIN_ID);
   const layersPlugin = plugins.find((p) => p.id === CUSTOM_LAYERS_PLUGIN_ID);
   const importerPlugin = plugins.find((p) => p.id === SCHEDULE_IMPORTER_PLUGIN_ID);
 
+  const enableHolidaysModule = Boolean(holidaysPlugin?.enabled);
   const enableTemplates = Boolean(templatesPlugin?.enabled);
   const enableBuffers = Boolean(buffersPlugin?.enabled);
   const enableLayers = Boolean(layersPlugin?.enabled);
@@ -225,7 +270,9 @@ export const App: React.FC = () => {
 
   if (!isReady) {
     return (
-      <div className={`flex items-center justify-center h-screen app-bg font-mono text-xs ${themeClass}`}>
+      <div
+        className={`flex items-center justify-center h-screen app-bg font-mono text-xs ${themeClass}`}
+      >
         <div className="flex items-center gap-2.5 text-secondary">
           <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
           <span>{t.loading}</span>
@@ -268,9 +315,12 @@ export const App: React.FC = () => {
             plugins={plugins}
             demoItemCount={demoItemCount}
             enableLayers={enableLayers}
+            discoveredVaults={discoveredVaults}
+            onRescanObsidian={scanForObsidianVaults}
             onUpdateSettings={handleUpdateSettings}
             onTogglePlugin={handleTogglePlugin}
             onUpdatePluginSetting={handleUpdatePluginSetting}
+            onOpenMigrationModal={() => setIsMigrationModalOpen(true)}
             onReloadData={() => window.location.reload()}
           />
         ) : (
@@ -283,6 +333,8 @@ export const App: React.FC = () => {
             showLayerFilterBar={Boolean(layersPlugin?.settings?.showLayerFilterBar ?? true)}
             showSharedIndicator={Boolean(layersPlugin?.settings?.showSharedIndicator ?? true)}
             enableBuffers={enableBuffers}
+            enableHolidaysModule={enableHolidaysModule}
+            discoveredVaults={discoveredVaults}
             onSelectDate={setSelectedDate}
             onChangeView={(view) => handleUpdateSettings({ activeView: view })}
             onSelectEvent={(event) => {
@@ -303,6 +355,18 @@ export const App: React.FC = () => {
               setSlotStartTime(undefined);
               setIsEventModalOpen(true);
             }}
+            onToggleHolidays={() =>
+              handleUpdateSettings({ showHolidays: !settings.showHolidays })
+            }
+            onOpenMigrationModal={() => setIsMigrationModalOpen(true)}
+            onDismissMigrationPrompt={() =>
+              handleUpdateSettings({ dismissedMigrationPrompt: true })
+            }
+            onConnectObsidianVault={handleConnectObsidianVault}
+            onImportObsidianVault={handleImportObsidianVault}
+            onDismissObsidianPrompt={() =>
+              handleUpdateSettings({ dismissedObsidianPrompt: true })
+            }
           />
         )}
       </main>
@@ -355,6 +419,16 @@ export const App: React.FC = () => {
           onClose={() => setIsImporterModalOpen(false)}
           onAddBatchEvents={handleAddBatchEvents}
           onSaveDefaultKeyword={(kw) => handleUpdateSettings({ defaultImportKeyword: kw })}
+        />
+      )}
+
+      {isMigrationModalOpen && (
+        <CalendarMigrationModal
+          language={settings.language}
+          layers={settings.layers}
+          existingEvents={events}
+          onClose={() => setIsMigrationModalOpen(false)}
+          onImportEvents={handleAddBatchEvents}
         />
       )}
     </div>

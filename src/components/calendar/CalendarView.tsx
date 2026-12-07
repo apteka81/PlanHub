@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarLayer, Event, Note, UserSettings } from '../../types';
+import { CalendarLayer, Event, Note, ObsidianVault, PublicHoliday, UserSettings } from '../../types';
 import { getDateLocale, getTranslations } from '../../i18n/translations';
+import { getHolidaysForDate } from '../../services/holidaysService';
 import {
   Clock,
   Timer,
@@ -11,6 +12,10 @@ import {
   Users,
   Repeat,
   Calendar as CalendarIcon,
+  Flag,
+  FolderSync,
+  X,
+  DownloadCloud,
 } from 'lucide-react';
 
 interface CalendarViewProps {
@@ -22,6 +27,8 @@ interface CalendarViewProps {
   showLayerFilterBar: boolean;
   showSharedIndicator: boolean;
   enableBuffers: boolean;
+  enableHolidaysModule: boolean;
+  discoveredVaults: ObsidianVault[];
   onSelectDate: (date: Date) => void;
   onChangeView: (view: 'day' | 'week' | 'month' | 'list') => void;
   onSelectEvent: (event: Event) => void;
@@ -29,6 +36,12 @@ interface CalendarViewProps {
   onOpenNote: (noteId: string) => void;
   onCreateDailyNote: (dateISO: string) => void;
   onOpenNewEvent: () => void;
+  onToggleHolidays: () => void;
+  onOpenMigrationModal: () => void;
+  onDismissMigrationPrompt: () => void;
+  onConnectObsidianVault: (vault: ObsidianVault) => void;
+  onImportObsidianVault: (vault: ObsidianVault) => void;
+  onDismissObsidianPrompt: () => void;
 }
 
 function toDateKey(date: Date): string {
@@ -38,7 +51,10 @@ function toDateKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-function getEventsForDay(events: Event[], dayDate: Date): Array<Event & { instanceStart: Date; instanceEnd: Date }> {
+function getEventsForDay(
+  events: Event[],
+  dayDate: Date
+): Array<Event & { instanceStart: Date; instanceEnd: Date }> {
   const startOfDay = new Date(dayDate);
   startOfDay.setHours(0, 0, 0, 0);
   const endOfDay = new Date(dayDate);
@@ -51,13 +67,11 @@ function getEventsForDay(events: Event[], dayDate: Date): Array<Event & { instan
     const origEnd = new Date(event.endTime);
     const durationMs = Math.max(15 * 60 * 1000, origEnd.getTime() - origStart.getTime());
 
-    // Direct match (including overnight continuation from previous day)
     if (origStart <= endOfDay && origEnd >= startOfDay) {
       results.push({ ...event, instanceStart: origStart, instanceEnd: origEnd });
       continue;
     }
 
-    // Simple recurrence projection forward
     if (event.recurrence && event.recurrence !== 'none' && origStart < startOfDay) {
       const candidateStart = new Date(dayDate);
       candidateStart.setHours(origStart.getHours(), origStart.getMinutes(), 0, 0);
@@ -90,6 +104,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   showLayerFilterBar,
   showSharedIndicator,
   enableBuffers,
+  enableHolidaysModule,
+  discoveredVaults,
   onSelectDate,
   onChangeView,
   onSelectEvent,
@@ -97,6 +113,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   onOpenNote,
   onCreateDailyNote,
   onOpenNewEvent,
+  onToggleHolidays,
+  onOpenMigrationModal,
+  onDismissMigrationPrompt,
+  onConnectObsidianVault,
+  onImportObsidianVault,
+  onDismissObsidianPrompt,
 }) => {
   const t = getTranslations(settings.language);
   const dateLocale = getDateLocale(settings.language);
@@ -111,6 +133,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const dateKey = toDateKey(selectedDate);
   const dailyNote = notes.find((n) => n.scheduledDate === dateKey);
+
+  const holidaysActive = enableHolidaysModule && settings.showHolidays;
+  const dayHolidays: PublicHoliday[] = useMemo(() => {
+    if (!holidaysActive) return [];
+    return getHolidaysForDate(settings.countryCode, dateKey, settings.language);
+  }, [holidaysActive, settings.countryCode, dateKey, settings.language]);
 
   const layerFilteredEvents = useMemo(() => {
     if (!enableLayers || selectedLayerId === 'all') return events;
@@ -136,18 +164,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       ? settings.activeView
       : 'day';
 
-  // Auto-scroll timeline to morning work hours (08:00) on mount
   useEffect(() => {
     if (activeCalendarView === 'day' && timelineRef.current) {
       timelineRef.current.scrollTop = Math.max(0, 8 * hourHeight);
     }
   }, [activeCalendarView, hourHeight]);
 
-  // Helper for Week days
   const weekDays = useMemo(() => {
     const start = new Date(selectedDate);
     const dayOfWeek = start.getDay();
-    const diff = settings.weekStart === 'monday' ? (dayOfWeek === 0 ? -6 : 1 - dayOfWeek) : -dayOfWeek;
+    const diff =
+      settings.weekStart === 'monday' ? (dayOfWeek === 0 ? -6 : 1 - dayOfWeek) : -dayOfWeek;
     start.setDate(start.getDate() + diff);
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(start);
@@ -156,11 +183,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     });
   }, [selectedDate, settings.weekStart]);
 
-  // Helper for Month grid (6 rows x 7 cols)
   const monthDays = useMemo(() => {
     const first = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
     const firstDow = first.getDay();
-    const offset = settings.weekStart === 'monday' ? (firstDow === 0 ? 6 : firstDow - 1) : firstDow;
+    const offset =
+      settings.weekStart === 'monday' ? (firstDow === 0 ? 6 : firstDow - 1) : firstDow;
     const gridStart = new Date(first);
     gridStart.setDate(first.getDate() - offset);
 
@@ -176,12 +203,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const endOfDay = new Date(selectedDate);
   endOfDay.setHours(23, 59, 59, 999);
 
+  const primaryVault = discoveredVaults[0];
+  const showObsidianBanner =
+    Boolean(primaryVault) &&
+    !settings.dismissedObsidianPrompt &&
+    settings.syncConfig.mode === 'none';
+
+  const showMigrationBanner =
+    !showObsidianBanner && !settings.dismissedMigrationPrompt && events.every((e) => e.isDemo);
+
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden app-bg text-primary pb-16 sm:pb-0">
-      {/* Compact Sub-header: Layer Filters, Sub-view Switcher (mobile/tablet), & Daily Note */}
+      {/* Compact Sub-header: Layer Filters, Holidays Toggle, Sub-view Switcher, & Daily Note */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-theme surface-bg/80 backdrop-blur-sm text-xs">
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-none">
-          {/* Layer Filters (only when Custom Layers module is enabled) */}
+          {/* Layer Filters */}
           {enableLayers && showLayerFilterBar && settings.layers.length > 0 && (
             <div className="flex items-center gap-1 elevated-bg p-0.5 rounded-lg border border-theme">
               <button
@@ -203,9 +239,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     key={layer.id}
                     onClick={() => setSelectedLayerId(layer.id)}
                     className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors shrink-0 ${
-                      active
-                        ? 'bg-indigo-600 text-white'
-                        : 'text-secondary hover:text-primary'
+                      active ? 'bg-indigo-600 text-white' : 'text-secondary hover:text-primary'
                     }`}
                   >
                     <span
@@ -217,6 +251,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 );
               })}
             </div>
+          )}
+
+          {/* Offline Public Holidays Layer Toggle */}
+          {enableHolidaysModule && (
+            <button
+              type="button"
+              onClick={onToggleHolidays}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors shrink-0 ${
+                settings.showHolidays
+                  ? 'bg-amber-500/12 text-amber-500 border-amber-500/30'
+                  : 'elevated-bg text-muted border-theme hover:text-primary'
+              }`}
+              title={`${t.calendar.holidaysTooltip} (${settings.countryCode})`}
+            >
+              <Flag className="w-3 h-3" />
+              <span>{t.calendar.holidaysLayer}</span>
+              <span className="font-mono text-[10px] opacity-80">{settings.countryCode}</span>
+            </button>
           )}
 
           {/* Compact View Switcher for screens narrower than xl */}
@@ -274,6 +326,91 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         </div>
       </div>
 
+      {/* Non-intrusive Obsidian Auto-Discovery Banner */}
+      {showObsidianBanner && primaryVault && (
+        <div className="px-3 sm:px-4 py-2 border-b border-indigo-500/25 bg-indigo-500/8 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-primary">
+            <FolderSync className="w-4 h-4 text-indigo-400 shrink-0" />
+            <span>
+              {t.calendar.obsidianBannerFound}{' '}
+              <strong>{primaryVault.name}</strong> ({primaryVault.noteCount}{' '}
+              {t.sync.notesCountSuffix})
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onConnectObsidianVault(primaryVault)}
+              className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[11px] font-medium"
+            >
+              {t.calendar.obsidianConnectBtn}
+            </button>
+            <button
+              type="button"
+              onClick={() => onImportObsidianVault(primaryVault)}
+              className="px-2.5 py-1 elevated-bg hover:bg-indigo-500/10 text-primary border border-theme rounded-lg text-[11px] font-medium"
+            >
+              {t.calendar.obsidianImportBtn}
+            </button>
+            <button
+              type="button"
+              onClick={onDismissObsidianPrompt}
+              className="p-1 text-muted hover:text-primary"
+              title={t.calendar.dismiss}
+              aria-label={t.calendar.dismiss}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Non-intrusive First-Launch Calendar Migration Pill */}
+      {showMigrationBanner && (
+        <div className="px-3 sm:px-4 py-1.5 border-b border-theme surface-bg/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-secondary">
+            <DownloadCloud className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            <span>{t.calendar.migrateBannerText}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenMigrationModal}
+              className="px-2.5 py-1 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 border border-indigo-500/25 rounded-lg text-[11px] font-medium transition-colors"
+            >
+              {t.calendar.migrateBannerCta}
+            </button>
+            <button
+              type="button"
+              onClick={onDismissMigrationPrompt}
+              className="p-1 text-muted hover:text-primary"
+              title={t.calendar.dismiss}
+              aria-label={t.calendar.dismiss}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Offline Public Holidays All-Day Strip (Day & Agenda views) */}
+      {(activeCalendarView === 'day' || activeCalendarView === 'list') && dayHolidays.length > 0 && (
+        <div className="px-3 sm:px-4 py-1.5 border-b border-amber-500/20 bg-amber-500/8 flex flex-wrap items-center gap-2">
+          {dayHolidays.map((holiday) => (
+            <div
+              key={`${holiday.date}-${holiday.name}`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-500 text-xs font-medium"
+            >
+              <Flag className="w-3.5 h-3.5 shrink-0" />
+              <span>{holiday.name}</span>
+              <span className="text-[10px] font-mono opacity-80">
+                · {t.calendar.publicHolidayBadge}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* VIEW 1: DAY TIMELINE */}
       {activeCalendarView === 'day' && (
         <div ref={timelineRef} className="flex-1 overflow-y-auto relative select-none">
@@ -281,7 +418,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             className="relative w-full max-w-6xl mx-auto"
             style={{ height: `${24 * hourHeight}px` }}
           >
-            {/* Current Time Line */}
             {isToday && (
               <div
                 className="absolute left-0 right-0 z-30 flex items-center pointer-events-none"
@@ -295,7 +431,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </div>
             )}
 
-            {/* Hour Slots */}
             {hours.map((hour) => {
               const top = hour * hourHeight;
               const hourLabel = `${String(hour).padStart(2, '0')}:00`;
@@ -321,7 +456,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               );
             })}
 
-            {/* Events & Buffers */}
             <div className="absolute top-0 bottom-0 left-14 sm:left-16 right-3 sm:right-4 pointer-events-none">
               {dayEvents.map((event) => {
                 const eventStart = event.instanceStart;
@@ -350,11 +484,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 const afterTop = top + height;
                 const afterHeight = (afterMins / 60) * hourHeight;
 
-                const linkedNote = event.noteId ? notes.find((n) => n.id === event.noteId) : undefined;
+                const linkedNote = event.noteId
+                  ? notes.find((n) => n.id === event.noteId)
+                  : undefined;
 
                 return (
                   <React.Fragment key={event.id}>
-                    {/* Buffer Before */}
                     {beforeMins > 0 && beforeTop >= 0 && eventStart >= startOfDay && (
                       <div
                         className="absolute left-1 right-1 rounded-t-lg border border-indigo-500/25 hatched-bg flex items-center px-2.5 text-[10px] text-indigo-400 font-mono pointer-events-auto"
@@ -369,7 +504,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       </div>
                     )}
 
-                    {/* Event Card */}
                     <div
                       onClick={(e) => {
                         e.stopPropagation();
@@ -465,7 +599,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Buffer After */}
                     {afterMins > 0 && afterTop < 24 * hourHeight && eventEnd <= endOfDay && (
                       <div
                         className="absolute left-1 right-1 rounded-b-lg border border-indigo-500/25 hatched-bg flex items-center px-2.5 text-[10px] text-indigo-400 font-mono pointer-events-auto"
@@ -492,13 +625,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         <div className="flex-1 overflow-auto p-3 sm:p-4">
           <div className="grid grid-cols-1 sm:grid-cols-7 gap-2.5 max-w-7xl mx-auto min-h-full">
             {weekDays.map((day) => {
+              const dKey = toDateKey(day);
               const items = getEventsForDay(layerFilteredEvents, day);
-              const isSelected = toDateKey(day) === dateKey;
+              const holidays = holidaysActive
+                ? getHolidaysForDate(settings.countryCode, dKey, settings.language)
+                : [];
+              const isSelected = dKey === dateKey;
               const isCurrent = day.toDateString() === now.toDateString();
 
               return (
                 <div
-                  key={toDateKey(day)}
+                  key={dKey}
                   className={`flex flex-col rounded-xl border surface-bg overflow-hidden min-h-[180px] ${
                     isSelected ? 'border-indigo-500 ring-1 ring-indigo-500/30' : 'border-theme'
                   }`}
@@ -526,6 +663,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   </button>
 
                   <div className="p-2 space-y-1.5 flex-1">
+                    {holidays.map((h) => (
+                      <div
+                        key={h.name}
+                        className="px-2 py-1 rounded-md bg-amber-500/12 border border-amber-500/30 text-amber-500 text-[10px] font-medium flex items-center gap-1 truncate"
+                        title={h.name}
+                      >
+                        <Flag className="w-2.5 h-2.5 shrink-0" />
+                        <span className="truncate">{h.name}</span>
+                      </div>
+                    ))}
+
                     {items.map((ev) => (
                       <button
                         type="button"
@@ -534,7 +682,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         className="w-full text-left p-2 rounded-lg app-bg border border-theme hover:border-indigo-500/50 transition-colors"
                         style={{
                           borderLeftWidth: '3px',
-                          borderLeftColor: ev.color || layerMap.get(ev.layerId || '')?.color || '#6366f1',
+                          borderLeftColor:
+                            ev.color || layerMap.get(ev.layerId || '')?.color || '#6366f1',
                         }}
                       >
                         <div className="text-xs font-medium text-primary truncate">{ev.title}</div>
@@ -571,14 +720,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
             <div className="grid grid-cols-7 gap-1.5">
               {monthDays.map((day) => {
+                const dKey = toDateKey(day);
                 const items = getEventsForDay(layerFilteredEvents, day);
+                const holidays = holidaysActive
+                  ? getHolidaysForDate(settings.countryCode, dKey, settings.language)
+                  : [];
                 const isSameMonth = day.getMonth() === selectedDate.getMonth();
                 const isCurrent = day.toDateString() === now.toDateString();
-                const isSelected = toDateKey(day) === dateKey;
+                const isSelected = dKey === dateKey;
 
                 return (
                   <div
-                    key={toDateKey(day)}
+                    key={dKey}
                     onClick={() => {
                       onSelectDate(day);
                       onChangeView('day');
@@ -597,10 +750,23 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       >
                         {day.getDate()}
                       </span>
+                      {holidays.length > 0 && (
+                        <Flag className="w-3 h-3 text-amber-500" />
+                      )}
                     </div>
 
                     <div className="space-y-1">
-                      {items.slice(0, 3).map((ev) => (
+                      {holidays.slice(0, 1).map((h) => (
+                        <div
+                          key={h.name}
+                          className="text-[10px] px-1.5 py-0.5 rounded truncate font-medium bg-amber-500/15 text-amber-500 border border-amber-500/25"
+                          title={h.name}
+                        >
+                          {h.name}
+                        </div>
+                      ))}
+
+                      {items.slice(0, holidays.length > 0 ? 2 : 3).map((ev) => (
                         <div
                           key={ev.id}
                           onClick={(e) => {
@@ -616,9 +782,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           {ev.title}
                         </div>
                       ))}
-                      {items.length > 3 && (
+                      {items.length > (holidays.length > 0 ? 2 : 3) && (
                         <div className="text-[10px] text-muted px-1">
-                          +{items.length - 3} {t.calendar.moreEvents}
+                          +{items.length - (holidays.length > 0 ? 2 : 3)} {t.calendar.moreEvents}
                         </div>
                       )}
                     </div>
@@ -640,7 +806,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   <CalendarIcon className="w-6 h-6" />
                 </div>
                 <h3 className="text-base font-semibold text-primary">{t.calendar.noEventsDay}</h3>
-                <p className="text-xs text-secondary max-w-sm mx-auto">{t.calendar.noEventsHint}</p>
+                <p className="text-xs text-secondary max-w-sm mx-auto">
+                  {t.calendar.noEventsHint}
+                </p>
                 <button
                   type="button"
                   onClick={onOpenNewEvent}

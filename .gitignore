@@ -18,6 +18,7 @@ local.properties
 build/
 **/build/
 src-tauri/target/
+src-tauri/gen/
 
 # IDE & Editor
 .idea/

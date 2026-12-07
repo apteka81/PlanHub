@@ -1,6 +1,14 @@
 import React, { useState } from 'react';
-import { CalendarLayer, DayDockPlugin, UserSettings } from '../../types';
+import { CalendarLayer, DayDockPlugin, ObsidianVault, SyncConfig, UserSettings } from '../../types';
 import { getTranslations } from '../../i18n/translations';
+import { POPULAR_COUNTRIES } from '../../services/holidaysService';
+import { pickDirectoryDialog } from '../../services/tauriBridge';
+import {
+  importMarkdownFilesFromBrowser,
+  importObsidianVaultCopy,
+  syncWithLocalFolder,
+  syncWithWebDAV,
+} from '../../services/syncService';
 import {
   clearDemoData,
   exportDatabaseBackup,
@@ -22,6 +30,13 @@ import {
   Database,
   Sparkles,
   Users,
+  FolderSync,
+  RefreshCw,
+  HardDrive,
+  Cloud,
+  DownloadCloud,
+  FolderOpen,
+  Flag,
 } from 'lucide-react';
 
 interface SettingsViewProps {
@@ -29,9 +44,12 @@ interface SettingsViewProps {
   plugins: DayDockPlugin[];
   demoItemCount: number;
   enableLayers: boolean;
+  discoveredVaults: ObsidianVault[];
+  onRescanObsidian: () => Promise<void>;
   onUpdateSettings: (newSettings: Partial<UserSettings>) => void;
   onTogglePlugin: (pluginId: string, enabled: boolean) => void;
   onUpdatePluginSetting: (pluginId: string, key: string, value: any) => void;
+  onOpenMigrationModal: () => void;
   onReloadData: () => void;
 }
 
@@ -42,18 +60,96 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   plugins,
   demoItemCount,
   enableLayers,
+  discoveredVaults,
+  onRescanObsidian,
   onUpdateSettings,
   onTogglePlugin,
   onUpdatePluginSetting,
+  onOpenMigrationModal,
   onReloadData,
 }) => {
   const t = getTranslations(settings.language);
   const isRu = settings.language === 'ru';
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [syncStatusMessage, setSyncStatusMessage] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [newLayerName, setNewLayerName] = useState('');
   const [newLayerColor, setNewLayerColor] = useState(LAYER_COLORS[3]);
   const [newLayerShared, setNewLayerShared] = useState(false);
+
+  const syncConfig = settings.syncConfig || { mode: 'none' };
+
+  const updateSyncConfig = (patch: Partial<SyncConfig>) => {
+    onUpdateSettings({
+      syncConfig: {
+        ...syncConfig,
+        ...patch,
+      },
+    });
+  };
+
+  const handleBrowseFolder = async () => {
+    const selected = await pickDirectoryDialog(t.sync.folderPathLabel);
+    if (selected) {
+      updateSyncConfig({ mode: 'folder', folderPath: selected });
+    }
+  };
+
+  const handleConnectVault = async (vault: ObsidianVault) => {
+    updateSyncConfig({
+      mode: 'folder',
+      folderPath: vault.path,
+      connectedVaultName: vault.name,
+    });
+    setIsSyncing(true);
+    const res = await syncWithLocalFolder(vault.path);
+    setSyncStatusMessage(res.message);
+    if (res.success) {
+      updateSyncConfig({
+        mode: 'folder',
+        folderPath: vault.path,
+        connectedVaultName: vault.name,
+        lastSyncedAt: new Date().toISOString(),
+      });
+    }
+    setIsSyncing(false);
+  };
+
+  const handleImportVaultCopy = async (vault: ObsidianVault) => {
+    setIsSyncing(true);
+    const res = await importObsidianVaultCopy(vault.path);
+    setSyncStatusMessage(res.message);
+    setIsSyncing(false);
+  };
+
+  const handleRunSyncNow = async () => {
+    setIsSyncing(true);
+    setSyncStatusMessage(null);
+    let res;
+    if (syncConfig.mode === 'folder' && syncConfig.folderPath) {
+      res = await syncWithLocalFolder(syncConfig.folderPath);
+    } else if (syncConfig.mode === 'webdav') {
+      res = await syncWithWebDAV(syncConfig);
+    } else {
+      setIsSyncing(false);
+      return;
+    }
+    setSyncStatusMessage(res.message);
+    if (res.success) {
+      updateSyncConfig({ lastSyncedAt: new Date().toISOString() });
+    }
+    setIsSyncing(false);
+  };
+
+  const handleBrowserMdImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setIsSyncing(true);
+    const res = await importMarkdownFilesFromBrowser(files);
+    setSyncStatusMessage(res.message);
+    setIsSyncing(false);
+  };
 
   const handleAddLayer = (e: React.FormEvent) => {
     e.preventDefault();
@@ -159,7 +255,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <p className="text-xs text-secondary mt-1 leading-relaxed">{displayDesc}</p>
                     </div>
 
-                    {/* Toggle Switch */}
                     <button
                       type="button"
                       role="switch"
@@ -178,7 +273,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   </div>
 
-                  {/* Auto-generated Plugin Settings */}
                   {plugin.enabled && plugin.settingsSchema && plugin.settingsSchema.length > 0 && (
                     <div className="pt-3 border-t border-theme-subtle space-y-2.5">
                       <span className="text-[10px] font-semibold text-muted uppercase tracking-wider">
@@ -235,7 +329,231 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
 
-        {/* Section 2: Custom Contexts & Layers */}
+        {/* Section 2: Obsidian Vault Auto-Discovery, NAS Folder & WebDAV Sync */}
+        <section className="surface-bg border border-theme rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2 font-semibold text-sm text-primary">
+              <FolderSync className="w-4 h-4 text-indigo-400" />
+              <span>{t.sync.title}</span>
+            </div>
+            <p className="text-xs text-secondary">{t.sync.subtitle}</p>
+          </div>
+
+          {/* Obsidian Auto-Discovery Block */}
+          <div className="p-3.5 rounded-xl app-bg border border-theme space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-primary">{t.sync.obsidianTitle}</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onRescanObsidian()}
+                  className="flex items-center gap-1 px-2.5 py-1 elevated-bg border border-theme rounded-lg text-[11px] font-medium text-secondary hover:text-primary transition-colors"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>{t.sync.scanObsidianBtn}</span>
+                </button>
+                <label className="flex items-center gap-1 px-2.5 py-1 elevated-bg border border-theme rounded-lg text-[11px] font-medium text-secondary hover:text-primary cursor-pointer transition-colors">
+                  <Upload className="w-3 h-3" />
+                  <span>{t.sync.importMdFilesBtn}</span>
+                  <input
+                    type="file"
+                    accept=".md,text/markdown"
+                    multiple
+                    onChange={handleBrowserMdImport}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+
+            {discoveredVaults.length > 0 ? (
+              <div className="space-y-2">
+                {discoveredVaults.map((vault) => (
+                  <div
+                    key={vault.path}
+                    className="p-3 rounded-lg surface-bg border border-indigo-500/25 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-primary">
+                        {t.sync.obsidianFoundPrefix} {vault.name} ({vault.noteCount}{' '}
+                        {t.sync.notesCountSuffix})
+                      </div>
+                      <div className="text-[10px] font-mono text-muted truncate">{vault.path}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleConnectVault(vault)}
+                        className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[11px] font-medium"
+                      >
+                        {t.sync.connectTwoWayBtn}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleImportVaultCopy(vault)}
+                        className="px-2.5 py-1 elevated-bg border border-theme text-primary rounded-lg text-[11px] font-medium"
+                      >
+                        {t.sync.importCopyBtn}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-muted">{t.sync.noVaultsFound}</p>
+            )}
+          </div>
+
+          {/* Sync Mode Selector: Off / Local & NAS Folder / WebDAV */}
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                ['none', t.sync.modeOff, Database],
+                ['folder', t.sync.modeFolder, HardDrive],
+                ['webdav', t.sync.modeWebdav, Cloud],
+              ] as const
+            ).map(([mode, label, Icon]) => (
+              <button
+                type="button"
+                key={mode}
+                onClick={() => updateSyncConfig({ mode })}
+                className={`p-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium transition-all ${
+                  syncConfig.mode === mode
+                    ? 'bg-indigo-500/12 border-indigo-500 text-primary'
+                    : 'app-bg border-theme text-secondary hover:text-primary'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Mode 1: Folder / Mounted NAS Share */}
+          {syncConfig.mode === 'folder' && (
+            <div className="p-3.5 rounded-xl app-bg border border-theme space-y-2.5">
+              <label className="text-xs font-medium text-secondary block">
+                {t.sync.folderPathLabel}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={syncConfig.folderPath || ''}
+                  onChange={(e) => updateSyncConfig({ folderPath: e.target.value })}
+                  placeholder={t.sync.folderPathPlaceholder}
+                  className="flex-1 px-3 py-1.5 surface-bg border border-theme rounded-lg text-xs font-mono text-primary placeholder:text-muted focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="button"
+                  onClick={handleBrowseFolder}
+                  className="flex items-center gap-1 px-3 py-1.5 elevated-bg border border-theme rounded-lg text-xs font-medium text-primary hover:bg-indigo-500/10 shrink-0"
+                >
+                  <FolderOpen className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>{t.sync.pickFolderBtn}</span>
+                </button>
+              </div>
+              <p className="text-[11px] text-muted">{t.sync.folderHint}</p>
+            </div>
+          )}
+
+          {/* Mode 2: WebDAV NAS Client */}
+          {syncConfig.mode === 'webdav' && (
+            <div className="p-3.5 rounded-xl app-bg border border-theme space-y-3">
+              <div>
+                <label className="text-xs font-medium text-secondary block mb-1">
+                  {t.sync.webdavUrlLabel}
+                </label>
+                <input
+                  type="url"
+                  value={syncConfig.webdavUrl || ''}
+                  onChange={(e) => updateSyncConfig({ webdavUrl: e.target.value })}
+                  placeholder={t.sync.webdavUrlPlaceholder}
+                  className="w-full px-3 py-1.5 surface-bg border border-theme rounded-lg text-xs font-mono text-primary placeholder:text-muted focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-medium text-secondary block mb-1">
+                    {t.sync.webdavUserLabel}
+                  </label>
+                  <input
+                    type="text"
+                    value={syncConfig.webdavUsername || ''}
+                    onChange={(e) => updateSyncConfig({ webdavUsername: e.target.value })}
+                    className="w-full px-3 py-1.5 surface-bg border border-theme rounded-lg text-xs text-primary focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-secondary block mb-1">
+                    {t.sync.webdavPassLabel}
+                  </label>
+                  <input
+                    type="password"
+                    value={syncConfig.webdavPassword || ''}
+                    onChange={(e) => updateSyncConfig({ webdavPassword: e.target.value })}
+                    className="w-full px-3 py-1.5 surface-bg border border-theme rounded-lg text-xs text-primary focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-muted">{t.sync.webdavHint}</p>
+            </div>
+          )}
+
+          {syncConfig.mode !== 'none' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isSyncing}
+                onClick={handleRunSyncNow}
+                className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-medium shadow-xs transition-colors"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                <span>{isSyncing ? t.sync.syncing : t.sync.syncNowBtn}</span>
+              </button>
+
+              {syncConfig.lastSyncedAt && (
+                <span className="text-[11px] font-mono text-muted">
+                  {t.sync.lastSyncedLabel}{' '}
+                  {new Date(syncConfig.lastSyncedAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+              )}
+            </div>
+          )}
+
+          <p className="text-[11px] text-muted">{t.sync.conflictNote}</p>
+
+          {syncStatusMessage && (
+            <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/25 text-xs">
+              {syncStatusMessage}
+            </div>
+          )}
+        </section>
+
+        {/* Section 3: Import from Other Calendars */}
+        <section className="surface-bg border border-theme rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5 max-w-xl">
+            <div className="flex items-center gap-2 font-semibold text-sm text-primary">
+              <DownloadCloud className="w-4 h-4 text-indigo-400" />
+              <span>{t.settings.migrationCardTitle}</span>
+            </div>
+            <p className="text-xs text-secondary">{t.settings.migrationCardSubtitle}</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenMigrationModal}
+            className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-medium shadow-xs transition-colors shrink-0"
+          >
+            <DownloadCloud className="w-4 h-4" />
+            <span>{t.settings.openMigrationBtn}</span>
+          </button>
+        </section>
+
+        {/* Section 4: Custom Contexts & Layers */}
         {enableLayers && (
           <section className="surface-bg border border-theme rounded-2xl p-4 sm:p-5 space-y-4">
             <div className="space-y-0.5">
@@ -321,7 +639,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </section>
         )}
 
-        {/* Section 3: Appearance & Language */}
+        {/* Section 5: Appearance, Language & Region (Public Holidays) */}
         <section className="surface-bg border border-theme rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="flex items-center gap-2 font-semibold text-sm text-primary">
             <Palette className="w-4 h-4 text-indigo-400" />
@@ -329,7 +647,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {/* Language Toggle */}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs font-medium text-secondary">{t.settings.languageLabel}</span>
             <div className="flex items-center gap-1 elevated-bg p-1 rounded-xl border border-theme">
               <button
@@ -354,6 +672,39 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               >
                 Русский
               </button>
+            </div>
+          </div>
+
+          {/* Country & Offline Public Holidays */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label className="text-xs font-medium text-secondary flex items-center gap-1.5 mb-1">
+                <Flag className="w-3.5 h-3.5 text-amber-500" />
+                <span>{t.settings.countryLabel}</span>
+              </label>
+              <select
+                value={settings.countryCode}
+                onChange={(e) => onUpdateSettings({ countryCode: e.target.value })}
+                className="w-full px-3 py-2 app-bg border border-theme rounded-xl text-xs text-primary focus:outline-none focus:border-indigo-500"
+              >
+                {POPULAR_COUNTRIES.map((country) => (
+                  <option key={country.code} value={country.code}>
+                    {isRu ? country.nameRu : country.nameEn} ({country.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-end">
+              <label className="w-full flex items-center justify-between gap-2 px-3 py-2 app-bg border border-theme rounded-xl text-xs text-primary cursor-pointer">
+                <span>{t.settings.holidaysToggleLabel}</span>
+                <input
+                  type="checkbox"
+                  checked={settings.showHolidays}
+                  onChange={(e) => onUpdateSettings({ showHolidays: e.target.checked })}
+                  className="accent-amber-500 rounded"
+                />
+              </label>
             </div>
           </div>
 
@@ -422,7 +773,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
 
-        {/* Section 4: Local-First Backup & Onboarding Sandbox */}
+        {/* Section 6: Local-First Backup & Onboarding Sandbox */}
         <section className="surface-bg border border-theme rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 font-semibold text-sm text-primary">
