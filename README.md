@@ -1,35 +1,48 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Desktop (JVM).
+# ⚡ DayDock — Local-First Schedule & Knowledge Manager
 
-* [/iosApp](./iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+**DayDock** — персональный менеджер расписания, объединяющий детальный календарь (в стиле **Apple Calendar**) и базу знаний (в стиле **Obsidian**) с плагинной архитектурой.
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
-
-### Running the apps
-
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
-
-- Android app: `./gradlew :androidApp:assembleDebug`
-- Desktop app:
-  - Hot reload: `./gradlew :desktopApp:hotRun --auto`
-  - Standard run: `./gradlew :desktopApp:run`
-- iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
-
-### Running tests
-
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
-
-- Android tests: `./gradlew :shared:testAndroidHostTest`
-- Desktop tests: `./gradlew :shared:jvmTest`
-- iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
+Проект полностью бесплатен (**MIT License**), работает без интернета и регистрации, храня все данные локально на вашем устройстве через **Dexie.js (IndexedDB)** и Markdown-файлы.
 
 ---
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+## 🛠 Технологический стек
+
+- **Frontend & UI:** React 19 + TypeScript + Vite + Tailwind CSS v4 + `lucide-react`.
+- **Хранение данных:** Dexie.js (IndexedDB) + Markdown (`.md`) с YAML Frontmatter.
+- **Редактор:** CodeMirror 6 с поддержкой [[вики-ссылок]], `#тегов`, обратных ссылок (Backlinks) и чекбоксов.
+- **Архитектура плагинов:** `PluginManager` & `DayDockPlugin` API.
+- **Cross-Platform Target:** Web / PWA / Tauri 2.0 (Android, Linux, Windows, macOS).
+
+---
+
+## 📦 Встроенные плагины (DayDock Plugin Engine)
+
+1. **Суточные смены и Дорога (Shift & Travel Time):**
+   - Поддержка суточных смен 24 часа (09:00 — 09:00 следующего дня) с переходом через полночь.
+   - Расчет буферного времени на дорогу («туда» и «обратно») с отображением заштрихованных зон на сетке.
+2. **Семейный доступ (Shared Events):**
+   - Добавление участников (Я, Девушка, Семья), цветовые индикаторы и фильтрация дел.
+3. **Парсер скриншотов смен (OCR Parser):**
+   - Распознавание таблиц дежурств по фамилии (например, "Иванов") и пакетный импорт смен в календарь в 1 клик.
+
+---
+
+## 🚀 Быстрый запуск
+
+```bash
+# Установка зависимостей
+npm install
+
+# Запуск dev-сервера
+npm run dev
+
+# Сборка продуктивной версии
+npm run build
+```
+
+---
+
+## 📄 Лицензия
+
+MIT License — Бесплатный Open-Source продукт.
