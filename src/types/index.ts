@@ -1,9 +1,19 @@
-export type EventType = 'standard' | 'shift' | 'routine' | string;
+export type EventType = 'standard' | 'overnight' | 'routine' | string;
 export type ThemeMode = 'light' | 'dark' | 'amoled';
+export type Language = 'en' | 'ru';
+export type RecurrenceRule = 'none' | 'daily' | 'weekly' | 'monthly';
+export type ActiveView = 'day' | 'week' | 'month' | 'list' | 'notes' | 'settings';
 
-export interface TravelTime {
+export interface EventBuffer {
   beforeMinutes: number;
   afterMinutes: number;
+}
+
+export interface CalendarLayer {
+  id: string;
+  name: string;
+  color: string;
+  isShared?: boolean;
 }
 
 export interface Event {
@@ -14,12 +24,12 @@ export interface Event {
   endTime: string;   // ISO string
   isAllDay?: boolean;
   type: EventType;
-  travelTime?: TravelTime;
+  layerId?: string;
+  buffer?: EventBuffer;
+  recurrence?: RecurrenceRule;
   noteId?: string;
-  participants?: string[];
-  visibility?: 'private' | 'shared';
   color?: string;
-  routineCategory?: string;
+  isDemo?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -28,9 +38,10 @@ export interface Note {
   id: string;
   title: string;
   content: string;
-  path: string; // e.g. "Work/Project.md" or "Daily/2026-12-08.md"
+  path: string; // e.g. "Projects/Roadmap.md" or "Daily/2026-12-08.md"
   tags: string[];
   scheduledDate?: string; // YYYY-MM-DD
+  isDemo?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -38,15 +49,18 @@ export interface Note {
 export interface PluginSettingSchema {
   key: string;
   label: string;
+  labelRu?: string;
   type: 'text' | 'boolean' | 'number' | 'select';
-  default: any;
+  default: string | number | boolean;
   options?: string[];
 }
 
 export interface DayDockPlugin {
   id: string;
   name: string;
+  nameRu?: string;
   description: string;
+  descriptionRu?: string;
   version: string;
   author: string;
   enabled: boolean;
@@ -61,12 +75,12 @@ export interface DayDockPlugin {
 
 export interface UserSettings {
   theme: ThemeMode;
+  language: Language;
   accentColor: string;
   weekStart: 'monday' | 'sunday';
-  hourScale: number; // 40px to 100px per hour
-  showRoutines: boolean;
-  activeView: 'day' | 'week' | 'month' | 'list' | 'notes' | 'settings';
+  hourScale: number; // 44px to 96px per hour
+  activeView: ActiveView;
   activeNoteId?: string;
-  userLastName?: string;
-  familyMembers: string[];
+  layers: CalendarLayer[];
+  defaultImportKeyword: string;
 }

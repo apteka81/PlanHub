@@ -1,31 +1,44 @@
 @import "tailwindcss";
 
 @layer base {
-  :root {
-    --bg-primary: #ffffff;
-    --bg-secondary: #f4f4f5;
-    --border-color: #e4e4e7;
-    --text-primary: #18181b;
-    --text-secondary: #71717a;
+  :root,
+  .light {
+    --bg-primary: #f8fafc;
+    --bg-surface: #ffffff;
+    --bg-elevated: #f1f5f9;
+    --border-color: #e2e8f0;
+    --border-subtle: #eef2f6;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #94a3b8;
     --accent-color: #6366f1;
+    color-scheme: light;
   }
 
   .dark {
     --bg-primary: #09090b;
-    --bg-secondary: #18181b;
+    --bg-surface: #121216;
+    --bg-elevated: #1c1c22;
     --border-color: #27272a;
+    --border-subtle: #18181b;
     --text-primary: #f4f4f5;
     --text-secondary: #a1a1aa;
+    --text-muted: #71717a;
     --accent-color: #6366f1;
+    color-scheme: dark;
   }
 
   .amoled {
     --bg-primary: #000000;
-    --bg-secondary: #0a0a0a;
-    --border-color: #1f1f23;
+    --bg-surface: #09090b;
+    --bg-elevated: #131316;
+    --border-color: #1f1f24;
+    --border-subtle: #141417;
     --text-primary: #ffffff;
-    --text-secondary: #94949e;
+    --text-secondary: #a1a1aa;
+    --text-muted: #6b6b76;
     --accent-color: #6366f1;
+    color-scheme: dark;
   }
 }
 
@@ -33,8 +46,40 @@ body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+.app-bg {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.surface-bg {
+  background-color: var(--bg-surface);
+}
+
+.elevated-bg {
+  background-color: var(--bg-elevated);
+}
+
+.border-theme {
+  border-color: var(--border-color);
+}
+
+.border-theme-subtle {
+  border-color: var(--border-subtle);
+}
+
+.text-primary {
+  color: var(--text-primary);
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+}
+
+.text-muted {
+  color: var(--text-muted);
 }
 
 /* Custom Scrollbar */
@@ -46,45 +91,45 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(161, 161, 170, 0.2);
+  background: rgba(148, 163, 184, 0.25);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(161, 161, 170, 0.4);
+  background: rgba(148, 163, 184, 0.45);
 }
 
-/* Glassmorphism */
-.glass-panel {
-  background: rgba(24, 24, 27, 0.7);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.light .glass-panel {
-  background: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-}
-
-/* Hatching for travel time */
+/* Hatched pattern for Event Buffers */
 .hatched-bg {
   background-image: repeating-linear-gradient(
     45deg,
-    rgba(99, 102, 241, 0.1),
-    rgba(99, 102, 241, 0.1) 8px,
-    rgba(99, 102, 241, 0.25) 8px,
-    rgba(99, 102, 241, 0.25) 16px
+    rgba(99, 102, 241, 0.08),
+    rgba(99, 102, 241, 0.08) 7px,
+    rgba(99, 102, 241, 0.2) 7px,
+    rgba(99, 102, 241, 0.2) 14px
   );
 }
 
-/* CodeMirror Editor Fixes */
+/* CodeMirror Editor Styling */
 .cm-editor {
   background-color: transparent !important;
   font-family: 'JetBrains Mono', monospace !important;
   font-size: 14px !important;
-  min-height: 350px;
+  min-height: 360px;
 }
 .cm-gutters {
   background-color: transparent !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.05) !important;
+  border-right: 1px solid var(--border-subtle) !important;
+  color: var(--text-muted) !important;
+}
+.cm-activeLine,
+.cm-activeLineGutter {
+  background-color: rgba(99, 102, 241, 0.06) !important;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

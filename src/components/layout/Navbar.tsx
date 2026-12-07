@@ -1,6 +1,19 @@
 import React from 'react';
-import { Calendar, FileText, Settings, Plus, Sun, Moon, Zap, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import {
+  Calendar,
+  FileText,
+  Sliders,
+  Plus,
+  Sun,
+  Moon,
+  Upload,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  Languages,
+} from 'lucide-react';
 import { UserSettings } from '../../types';
+import { getDateLocale, getTranslations } from '../../i18n/translations';
 
 interface NavbarProps {
   settings: UserSettings;
@@ -8,7 +21,8 @@ interface NavbarProps {
   selectedDate: Date;
   onDateChange: (date: Date) => void;
   onOpenEventModal: () => void;
-  onOpenOcrModal: () => void;
+  onOpenImporterModal: () => void;
+  showImporterAction: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -17,183 +31,235 @@ export const Navbar: React.FC<NavbarProps> = ({
   selectedDate,
   onDateChange,
   onOpenEventModal,
-  onOpenOcrModal,
+  onOpenImporterModal,
+  showImporterAction,
 }) => {
+  const t = getTranslations(settings.language);
+  const dateLocale = getDateLocale(settings.language);
+  const isCalendarView =
+    settings.activeView !== 'notes' && settings.activeView !== 'settings';
+
   const toggleTheme = () => {
     const themes: ('light' | 'dark' | 'amoled')[] = ['light', 'dark', 'amoled'];
-    const currentIndex = themes.indexOf(settings.theme);
-    const nextTheme = themes[(currentIndex + 1) % themes.length];
+    const nextTheme = themes[(themes.indexOf(settings.theme) + 1) % themes.length];
     onUpdateSettings({ theme: nextTheme });
   };
 
-  const handlePrevDay = () => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() - 1);
-    onDateChange(d);
+  const toggleLanguage = () => {
+    onUpdateSettings({ language: settings.language === 'en' ? 'ru' : 'en' });
   };
 
-  const handleNextDay = () => {
-    const d = new Date(selectedDate);
-    d.setDate(d.getDate() + 1);
-    onDateChange(d);
+  const shiftDate = (delta: number) => {
+    const next = new Date(selectedDate);
+    if (settings.activeView === 'week') {
+      next.setDate(next.getDate() + delta * 7);
+    } else if (settings.activeView === 'month') {
+      next.setMonth(next.getMonth() + delta);
+    } else {
+      next.setDate(next.getDate() + delta);
+    }
+    onDateChange(next);
   };
 
-  const handleToday = () => {
-    onDateChange(new Date());
-  };
-
-  const formattedDate = selectedDate.toLocaleDateString('ru-RU', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  });
+  const formattedDate =
+    settings.activeView === 'month'
+      ? selectedDate.toLocaleDateString(dateLocale, { month: 'long', year: 'numeric' })
+      : selectedDate.toLocaleDateString(dateLocale, {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md px-4 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-3 max-w-7xl mx-auto">
-
-        {/* Left: Logo & Status */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-              <Zap className="w-4 h-4 text-white fill-white" />
-            </div>
-            <div>
-              <span className="font-bold text-base tracking-tight bg-gradient-to-r from-zinc-100 to-zinc-400 bg-clip-text text-transparent">
+    <header className="sticky top-0 z-40 w-full border-b border-theme surface-bg/90 backdrop-blur-md px-3 sm:px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 max-w-7xl mx-auto">
+        {/* Left: Brand & Date Navigator */}
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onUpdateSettings({ activeView: 'day' })}
+            className="flex items-center gap-2 group focus:outline-none"
+            title="DayDock"
+          >
+            <img
+              src="./logo.svg"
+              alt="DayDock"
+              className="w-8 h-8 rounded-xl shadow-sm transition-transform group-hover:scale-105"
+            />
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold text-base tracking-tight text-primary">
                 DayDock
               </span>
-              <span className="hidden sm:inline-block ml-2 text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-mono">
-                Local-First
+              <span className="hidden lg:inline-block text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-500 border border-indigo-500/20 font-mono">
+                {t.appTagline}
               </span>
             </div>
-          </div>
+          </button>
 
-          {/* Date Navigator (Visible on Calendar view) */}
-          {settings.activeView !== 'notes' && settings.activeView !== 'settings' && (
-            <div className="flex items-center gap-1 bg-zinc-900/90 border border-zinc-800 rounded-lg p-1 ml-2">
+          {isCalendarView && (
+            <div className="flex items-center gap-0.5 elevated-bg border border-theme rounded-xl p-0.5 ml-1">
               <button
-                onClick={handlePrevDay}
-                className="p-1 hover:bg-zinc-800 rounded text-zinc-400 hover:text-zinc-100 transition-colors"
-                title="Предыдущий день"
+                type="button"
+                onClick={() => shiftDate(-1)}
+                className="p-1.5 hover:bg-indigo-500/10 rounded-lg text-secondary hover:text-primary transition-colors"
+                title={t.nav.prevPeriod}
+                aria-label={t.nav.prevPeriod}
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
-                onClick={handleToday}
-                className="px-2 py-0.5 text-xs font-medium text-zinc-300 hover:text-white hover:bg-zinc-800 rounded transition-colors flex items-center gap-1"
+                type="button"
+                onClick={() => onDateChange(new Date())}
+                className="px-2 py-1 text-xs font-medium text-secondary hover:text-primary hover:bg-indigo-500/10 rounded-lg transition-colors flex items-center gap-1"
+                title={t.nav.today}
               >
-                <RotateCcw className="w-3 h-3 text-indigo-400" />
-                Сегодня
+                <RotateCcw className="w-3 h-3 text-indigo-500" />
+                <span className="hidden sm:inline">{t.nav.today}</span>
               </button>
               <button
-                onClick={handleNextDay}
-                className="p-1 hover:bg-zinc-800 rounded text-zinc-400 hover:text-zinc-100 transition-colors"
-                title="Следующий день"
+                type="button"
+                onClick={() => shiftDate(1)}
+                className="p-1.5 hover:bg-indigo-500/10 rounded-lg text-secondary hover:text-primary transition-colors"
+                title={t.nav.nextPeriod}
+                aria-label={t.nav.nextPeriod}
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
-              <span className="text-xs font-medium text-zinc-200 px-2 capitalize border-l border-zinc-800">
+              <span className="text-xs font-medium text-primary px-2.5 capitalize border-l border-theme hidden sm:inline">
                 {formattedDate}
               </span>
             </div>
           )}
         </div>
 
-        {/* Center: Main Section View Selector */}
-        <div className="flex items-center gap-1 bg-zinc-900/90 p-1 rounded-xl border border-zinc-800">
+        {/* Center: Primary Navigation */}
+        <nav
+          className="hidden sm:flex items-center gap-1 elevated-bg p-1 rounded-xl border border-theme"
+          aria-label="Primary navigation"
+        >
           <button
-            onClick={() => onUpdateSettings({ activeView: 'day' })}
+            type="button"
+            onClick={() => onUpdateSettings({ activeView: isCalendarView ? settings.activeView : 'day' })}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-              settings.activeView !== 'notes' && settings.activeView !== 'settings'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'
+              isCalendarView
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-secondary hover:text-primary hover:bg-indigo-500/10'
             }`}
+            title={t.nav.calendar}
           >
             <Calendar className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Календарь</span>
+            <span>{t.nav.calendar}</span>
           </button>
 
           <button
+            type="button"
             onClick={() => onUpdateSettings({ activeView: 'notes' })}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
               settings.activeView === 'notes'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-secondary hover:text-primary hover:bg-indigo-500/10'
             }`}
+            title={t.nav.notes}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>Заметки</span>
+            <span>{t.nav.notes}</span>
           </button>
 
           <button
+            type="button"
             onClick={() => onUpdateSettings({ activeView: 'settings' })}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
               settings.activeView === 'settings'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-secondary hover:text-primary hover:bg-indigo-500/10'
             }`}
+            title={t.nav.modules}
           >
-            <Settings className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Плагины</span>
+            <Sliders className="w-3.5 h-3.5" />
+            <span>{t.nav.modules}</span>
           </button>
-        </div>
+        </nav>
 
-        {/* Right: Actions (OCR Parser, Add Event, Theme Toggle) */}
-        <div className="flex items-center gap-2">
-          {/* Calendar Sub-views toggle */}
-          {settings.activeView !== 'notes' && settings.activeView !== 'settings' && (
-            <div className="hidden md:flex items-center bg-zinc-900 border border-zinc-800 rounded-lg p-0.5 text-xs text-zinc-400">
-              {(['day', 'week', 'month', 'list'] as const).map((view) => (
+        {/* Right: Sub-views, Modular Import, Primary Add CTA, Language & Theme */}
+        <div className="flex items-center gap-1.5">
+          {isCalendarView && (
+            <div className="hidden xl:flex items-center elevated-bg border border-theme rounded-lg p-0.5 text-xs">
+              {(
+                [
+                  ['day', t.nav.day],
+                  ['week', t.nav.week],
+                  ['month', t.nav.month],
+                  ['list', t.nav.agenda],
+                ] as const
+              ).map(([view, label]) => (
                 <button
+                  type="button"
                   key={view}
                   onClick={() => onUpdateSettings({ activeView: view })}
-                  className={`px-2.5 py-1 rounded-md capitalize font-medium transition-colors ${
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                     settings.activeView === view
-                      ? 'bg-zinc-800 text-white'
-                      : 'hover:text-zinc-200'
+                      ? 'surface-bg text-primary shadow-xs'
+                      : 'text-secondary hover:text-primary'
                   }`}
                 >
-                  {view === 'day' ? 'День' : view === 'week' ? 'Неделя' : view === 'month' ? 'Месяц' : 'Список'}
+                  {label}
                 </button>
               ))}
             </div>
           )}
 
-          <button
-            onClick={onOpenOcrModal}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 rounded-lg transition-colors"
-            title="Парсер графика смен по скриншоту"
-          >
-            <Zap className="w-3.5 h-3.5" />
-            <span>Парсер Смен</span>
-          </button>
+          {showImporterAction && (
+            <button
+              type="button"
+              onClick={onOpenImporterModal}
+              className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-emerald-500/10 text-emerald-500 border border-emerald-500/25 hover:bg-emerald-500/20 rounded-lg transition-colors"
+              title={t.importer.title}
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{t.nav.importSchedule}</span>
+            </button>
+          )}
 
           <button
+            type="button"
             onClick={onOpenEventModal}
-            className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white rounded-lg shadow-md shadow-indigo-600/20 transition-all active:scale-95"
+            className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg shadow-sm transition-all active:scale-95"
+            title={t.eventModal.createTitle}
           >
             <Plus className="w-4 h-4" />
-            <span className="hidden sm:inline">Событие</span>
+            <span className="hidden sm:inline">{t.nav.newEvent}</span>
           </button>
 
           <button
+            type="button"
+            onClick={toggleLanguage}
+            className="flex items-center gap-1 px-2 py-1.5 text-[11px] font-mono font-semibold text-secondary hover:text-primary elevated-bg hover:bg-indigo-500/10 border border-theme rounded-lg transition-colors"
+            title={t.nav.switchLanguage}
+            aria-label={t.nav.switchLanguage}
+          >
+            <Languages className="w-3.5 h-3.5 text-indigo-500" />
+            <span>{settings.language.toUpperCase()}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={toggleTheme}
-            className="p-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 rounded-lg transition-colors"
-            title={`Текущая тема: ${settings.theme}`}
+            className="p-2 text-secondary hover:text-primary elevated-bg hover:bg-indigo-500/10 border border-theme rounded-lg transition-colors"
+            title={`${t.nav.switchTheme} (${settings.theme})`}
+            aria-label={t.nav.switchTheme}
           >
             {settings.theme === 'light' ? (
-              <Sun className="w-4 h-4 text-amber-400" />
+              <Sun className="w-4 h-4 text-amber-500" />
             ) : settings.theme === 'dark' ? (
               <Moon className="w-4 h-4 text-indigo-400" />
             ) : (
-              <div className="w-4 h-4 rounded-full border border-indigo-400 bg-black flex items-center justify-center text-[9px] font-bold text-indigo-400">
+              <span className="text-[9px] font-mono font-bold text-indigo-400 leading-none block">
                 OLED
-              </div>
+              </span>
             )}
           </button>
         </div>
-
       </div>
     </header>
   );
