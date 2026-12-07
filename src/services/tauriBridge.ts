@@ -3,6 +3,8 @@ import { DiscoveredCalendar, Event, ObsidianVault } from '../types';
 export interface AndroidCalendarBridgeAPI {
   hasCalendarPermission: () => boolean;
   requestCalendarPermission: () => void;
+  hasAllFilesAccess?: () => boolean;
+  requestAllFilesAccess?: () => void;
   listCalendars: () => string; // JSON array of DiscoveredCalendar
   getCalendarEvents: (calendarId: string) => string; // JSON array of raw Android events
   discoverObsidianVaults?: () => string; // JSON array of ObsidianVault
@@ -21,6 +23,23 @@ export function isTauriRuntime(): boolean {
 
 export function hasAndroidCalendarBridge(): boolean {
   return typeof window !== 'undefined' && Boolean(window.DayDockAndroidCalendar);
+}
+
+export function needsAndroidAllFilesAccess(): boolean {
+  if (!hasAndroidCalendarBridge() || !window.DayDockAndroidCalendar?.hasAllFilesAccess) {
+    return false;
+  }
+  try {
+    return !window.DayDockAndroidCalendar.hasAllFilesAccess();
+  } catch {
+    return false;
+  }
+}
+
+export function requestAndroidAllFilesAccess(): void {
+  if (hasAndroidCalendarBridge() && window.DayDockAndroidCalendar?.requestAllFilesAccess) {
+    window.DayDockAndroidCalendar.requestAllFilesAccess();
+  }
 }
 
 export async function invokeTauri<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

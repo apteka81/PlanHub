@@ -45,6 +45,8 @@ interface SettingsViewProps {
   demoItemCount: number;
   enableLayers: boolean;
   discoveredVaults: ObsidianVault[];
+  needsFilesAccess?: boolean;
+  onRequestFilesAccess?: () => void;
   onRescanObsidian: () => Promise<void>;
   onUpdateSettings: (newSettings: Partial<UserSettings>) => void;
   onTogglePlugin: (pluginId: string, enabled: boolean) => void;
@@ -61,6 +63,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   demoItemCount,
   enableLayers,
   discoveredVaults,
+  needsFilesAccess,
+  onRequestFilesAccess,
   onRescanObsidian,
   onUpdateSettings,
   onTogglePlugin,
@@ -365,6 +369,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </label>
               </div>
             </div>
+
+            {needsFilesAccess && onRequestFilesAccess && (
+              <div className="p-3 rounded-lg surface-bg border border-amber-500/30 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] text-secondary leading-relaxed max-w-md">
+                  {t.sync.filesAccessHint}
+                </p>
+                <button
+                  type="button"
+                  onClick={onRequestFilesAccess}
+                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-[11px] font-medium shrink-0 transition-colors"
+                >
+                  {t.sync.grantFilesAccessBtn}
+                </button>
+              </div>
+            )}
 
             {discoveredVaults.length > 0 ? (
               <div className="space-y-2">

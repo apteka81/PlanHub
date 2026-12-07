@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   db,
@@ -20,8 +20,16 @@ import {
   PUBLIC_HOLIDAYS_PLUGIN_ID,
   SCHEDULE_IMPORTER_PLUGIN_ID,
 } from './core/plugins';
-import { discoverObsidianVaultsNative } from './services/tauriBridge';
-import { importObsidianVaultCopy, syncWithLocalFolder } from './services/syncService';
+import {
+  discoverObsidianVaultsNative,
+  needsAndroidAllFilesAccess,
+  requestAndroidAllFilesAccess,
+} from './services/tauriBridge';
+import {
+  importObsidianVaultCopy,
+  syncWithLocalFolder,
+  syncWithWebDAV,
+} from './services/syncService';
 
 import { Navbar } from './components/layout/Navbar';
 import { BottomNav } from './components/layout/BottomNav';
@@ -40,6 +48,14 @@ export const App: React.FC = () => {
   const [plugins, setPlugins] = useState<DayDockPlugin[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [discoveredVaults, setDiscoveredVaults] = useState<ObsidianVault[]>([]);
+  const [needsFilesAccess, setNeedsFilesAccess] = useState<boolean>(() =>
+    needsAndroidAllFilesAccess()
+  );
+
+  const settingsRef = useRef<UserSettings>(settings);
+  settingsRef.current = settings;
+  const autoSyncTimerRef = useRef<number | null>(null);
+  const isAutoSyncingRef = useRef<boolean>(false);
 
   // Modals
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
@@ -52,10 +68,54 @@ export const App: React.FC = () => {
   const events = useLiveQuery(() => db.events.toArray()) || [];
   const notes = useLiveQuery(() => db.notes.toArray()) || [];
 
-  const scanForObsidianVaults = async () => {
+  const scanForObsidianVaults = useCallback(async () => {
+    setNeedsFilesAccess(needsAndroidAllFilesAccess());
     const vaults = await discoverObsidianVaultsNative();
     setDiscoveredVaults(vaults);
-  };
+  }, []);
+
+  const scheduleAutoSync = useCallback(() => {
+    const cfg = settingsRef.current.syncConfig;
+    if (!cfg || cfg.mode === 'none') return;
+    if (cfg.mode === 'folder' && !cfg.folderPath) return;
+    if (cfg.mode === 'webdav' && !cfg.webdavUrl) return;
+
+    if (autoSyncTimerRef.current !== null) {
+      window.clearTimeout(autoSyncTimerRef.current);
+    }
+
+    // Debounce auto-sync by 4 seconds after edits so rapid saves batch cleanly
+    autoSyncTimerRef.current = window.setTimeout(async () => {
+      autoSyncTimerRef.current = null;
+      if (isAutoSyncingRef.current) return;
+
+      const latestCfg = settingsRef.current.syncConfig;
+      if (!latestCfg || latestCfg.mode === 'none') return;
+
+      isAutoSyncingRef.current = true;
+      try {
+        const res =
+          latestCfg.mode === 'folder' && latestCfg.folderPath
+            ? await syncWithLocalFolder(latestCfg.folderPath)
+            : latestCfg.mode === 'webdav' && latestCfg.webdavUrl
+            ? await syncWithWebDAV(latestCfg)
+            : null;
+
+        if (res?.success) {
+          const nextSyncConfig = {
+            ...settingsRef.current.syncConfig,
+            lastSyncedAt: new Date().toISOString(),
+          };
+          setSettings((prev) => ({ ...prev, syncConfig: nextSyncConfig }));
+          await updateSetting('syncConfig', nextSyncConfig);
+        }
+      } catch (err) {
+        console.warn('Background auto-sync failed:', err);
+      } finally {
+        isAutoSyncingRef.current = false;
+      }
+    }, 4000);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = pluginManager.subscribe(() => {
@@ -102,8 +162,20 @@ export const App: React.FC = () => {
     }
 
     init();
-    return unsubscribe;
-  }, []);
+
+    const handlePermissionsUpdated = () => {
+      scanForObsidianVaults().catch(() => null);
+    };
+    window.addEventListener('daydock-permissions-updated', handlePermissionsUpdated);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('daydock-permissions-updated', handlePermissionsUpdated);
+      if (autoSyncTimerRef.current !== null) {
+        window.clearTimeout(autoSyncTimerRef.current);
+      }
+    };
+  }, [scanForObsidianVaults]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -151,10 +223,12 @@ export const App: React.FC = () => {
   const handleSaveEvent = async (event: Event) => {
     const processed = pluginManager.runEventCreateHooks(event);
     await db.events.put(processed);
+    scheduleAutoSync();
   };
 
   const handleDeleteEvent = async (id: string) => {
     await db.events.delete(id);
+    scheduleAutoSync();
   };
 
   const handleAddBatchEvents = async (batch: Event[]) => {
@@ -162,11 +236,13 @@ export const App: React.FC = () => {
       const processed = pluginManager.runEventCreateHooks(ev);
       await db.events.put(processed);
     }
+    scheduleAutoSync();
   };
 
   const handleSaveNote = async (note: Note) => {
     const processed = pluginManager.runNoteSaveHooks(note);
     await db.notes.put(processed);
+    scheduleAutoSync();
   };
 
   const handleCreateNote = async (customTitle?: string) => {
@@ -188,6 +264,7 @@ export const App: React.FC = () => {
     };
     await db.notes.put(newNote);
     await handleUpdateSettings({ activeNoteId: newNote.id });
+    scheduleAutoSync();
   };
 
   const handleCreateDailyNote = async (dateISO: string) => {
@@ -205,6 +282,7 @@ export const App: React.FC = () => {
     };
     await db.notes.put(newNote);
     await handleUpdateSettings({ activeView: 'notes', activeNoteId: newNote.id });
+    scheduleAutoSync();
   };
 
   const handleDeleteNote = async (id: string) => {
@@ -213,6 +291,7 @@ export const App: React.FC = () => {
       const remaining = notes.filter((n) => n.id !== id);
       await handleUpdateSettings({ activeNoteId: remaining[0]?.id });
     }
+    scheduleAutoSync();
   };
 
   const handleConnectObsidianVault = async (vault: ObsidianVault) => {
@@ -316,6 +395,8 @@ export const App: React.FC = () => {
             demoItemCount={demoItemCount}
             enableLayers={enableLayers}
             discoveredVaults={discoveredVaults}
+            needsFilesAccess={needsFilesAccess}
+            onRequestFilesAccess={requestAndroidAllFilesAccess}
             onRescanObsidian={scanForObsidianVaults}
             onUpdateSettings={handleUpdateSettings}
             onTogglePlugin={handleTogglePlugin}
@@ -335,6 +416,8 @@ export const App: React.FC = () => {
             enableBuffers={enableBuffers}
             enableHolidaysModule={enableHolidaysModule}
             discoveredVaults={discoveredVaults}
+            needsFilesAccess={needsFilesAccess}
+            onRequestFilesAccess={requestAndroidAllFilesAccess}
             onSelectDate={setSelectedDate}
             onChangeView={(view) => handleUpdateSettings({ activeView: view })}
             onSelectEvent={(event) => {

@@ -211,6 +211,15 @@ export async function syncWithLocalFolder(folderPath: string): Promise<SyncResul
   }
 }
 
+function encodeBasicAuth(username: string, password: string): string {
+  const bytes = new TextEncoder().encode(`${username}:${password}`);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
 /**
  * Mode 2: WebDAV Client sync (Synology, Nextcloud, TrueNAS, OwnCloud) for Linux & Android without OS mounting.
  * Compares mtime + SHA-256 hashes and saves conflict copies as `note.conflict-YYYY-MM-DD.md`.
@@ -230,7 +239,7 @@ export async function syncWithWebDAV(config: SyncConfig): Promise<SyncResult> {
 
   const headers: Record<string, string> = {};
   if (config.webdavUsername) {
-    const token = btoa(`${config.webdavUsername}:${config.webdavPassword || ''}`);
+    const token = encodeBasicAuth(config.webdavUsername, config.webdavPassword || '');
     headers.Authorization = `Basic ${token}`;
   }
 

@@ -123,6 +123,8 @@ export interface Translations {
     connectTwoWayBtn: string;
     importCopyBtn: string;
     noVaultsFound: string;
+    grantFilesAccessBtn: string;
+    filesAccessHint: string;
     importMdFilesBtn: string;
     modeOff: string;
     modeFolder: string;
@@ -332,6 +334,8 @@ const en: Translations = {
     connectTwoWayBtn: 'Connect (2-way sync)',
     importCopyBtn: 'Import Copy',
     noVaultsFound: 'No Obsidian vaults auto-detected in standard paths yet. You can select any folder below or import .md files.',
+    grantFilesAccessBtn: 'Grant Files Access',
+    filesAccessHint: 'Android 11+ requires All Files Access to detect and sync local Obsidian vaults in Documents/Obsidian.',
     importMdFilesBtn: 'Import .md Files',
     modeOff: 'Local Only',
     modeFolder: 'Folder / NAS Mount',
@@ -541,6 +545,8 @@ const ru: Translations = {
     connectTwoWayBtn: 'Подключить (2-way .md)',
     importCopyBtn: 'Импортировать копию',
     noVaultsFound: 'Хранилища Obsidian в стандартных папках пока не найдены. Вы можете указать папку вручную ниже или импортировать .md файлы.',
+    grantFilesAccessBtn: 'Выдать доступ к файлам',
+    filesAccessHint: 'На Android 11+ требуется разрешение «Доступ ко всем файлам» для автопоиска и синхронизации Obsidian Vault.',
     importMdFilesBtn: 'Импорт .md файлов',
     modeOff: 'Только локально',
     modeFolder: 'Папка / NAS Mount',

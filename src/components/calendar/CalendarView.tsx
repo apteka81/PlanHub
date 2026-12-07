@@ -29,6 +29,8 @@ interface CalendarViewProps {
   enableBuffers: boolean;
   enableHolidaysModule: boolean;
   discoveredVaults: ObsidianVault[];
+  needsFilesAccess?: boolean;
+  onRequestFilesAccess?: () => void;
   onSelectDate: (date: Date) => void;
   onChangeView: (view: 'day' | 'week' | 'month' | 'list') => void;
   onSelectEvent: (event: Event) => void;
@@ -106,6 +108,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   enableBuffers,
   enableHolidaysModule,
   discoveredVaults,
+  needsFilesAccess,
+  onRequestFilesAccess,
   onSelectDate,
   onChangeView,
   onSelectEvent,
@@ -205,7 +209,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const primaryVault = discoveredVaults[0];
   const showObsidianBanner =
-    Boolean(primaryVault) &&
+    (Boolean(primaryVault) || Boolean(needsFilesAccess)) &&
     !settings.dismissedObsidianPrompt &&
     settings.syncConfig.mode === 'none';
 
@@ -326,32 +330,49 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         </div>
       </div>
 
-      {/* Non-intrusive Obsidian Auto-Discovery Banner */}
-      {showObsidianBanner && primaryVault && (
+      {/* Non-intrusive Obsidian Auto-Discovery / Android All Files Access Banner */}
+      {showObsidianBanner && (primaryVault || needsFilesAccess) && (
         <div className="px-3 sm:px-4 py-2 border-b border-indigo-500/25 bg-indigo-500/8 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 text-primary">
             <FolderSync className="w-4 h-4 text-indigo-400 shrink-0" />
-            <span>
-              {t.calendar.obsidianBannerFound}{' '}
-              <strong>{primaryVault.name}</strong> ({primaryVault.noteCount}{' '}
-              {t.sync.notesCountSuffix})
-            </span>
+            {primaryVault ? (
+              <span>
+                {t.calendar.obsidianBannerFound}{' '}
+                <strong>{primaryVault.name}</strong> ({primaryVault.noteCount}{' '}
+                {t.sync.notesCountSuffix})
+              </span>
+            ) : (
+              <span>{t.sync.filesAccessHint}</span>
+            )}
           </div>
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => onConnectObsidianVault(primaryVault)}
-              className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[11px] font-medium"
-            >
-              {t.calendar.obsidianConnectBtn}
-            </button>
-            <button
-              type="button"
-              onClick={() => onImportObsidianVault(primaryVault)}
-              className="px-2.5 py-1 elevated-bg hover:bg-indigo-500/10 text-primary border border-theme rounded-lg text-[11px] font-medium"
-            >
-              {t.calendar.obsidianImportBtn}
-            </button>
+            {needsFilesAccess && onRequestFilesAccess && (
+              <button
+                type="button"
+                onClick={onRequestFilesAccess}
+                className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-[11px] font-medium"
+              >
+                {t.sync.grantFilesAccessBtn}
+              </button>
+            )}
+            {primaryVault && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onConnectObsidianVault(primaryVault)}
+                  className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[11px] font-medium"
+                >
+                  {t.calendar.obsidianConnectBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onImportObsidianVault(primaryVault)}
+                  className="px-2.5 py-1 elevated-bg hover:bg-indigo-500/10 text-primary border border-theme rounded-lg text-[11px] font-medium"
+                >
+                  {t.calendar.obsidianImportBtn}
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={onDismissObsidianPrompt}

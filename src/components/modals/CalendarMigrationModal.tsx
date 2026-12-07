@@ -63,6 +63,14 @@ export const CalendarMigrationModal: React.FC<CalendarMigrationModalProps> = ({
 
   useEffect(() => {
     scanDeviceCalendars();
+
+    const handlePermissionsUpdated = () => {
+      scanDeviceCalendars();
+    };
+    window.addEventListener('daydock-permissions-updated', handlePermissionsUpdated);
+    return () => {
+      window.removeEventListener('daydock-permissions-updated', handlePermissionsUpdated);
+    };
   }, []);
 
   const toggleCalendar = (id: string) => {

@@ -8,7 +8,7 @@ const rootDir = path.resolve(__dirname, '..');
 
 const androidMainDir = path.join(rootDir, 'src-tauri', 'gen', 'android', 'app', 'src', 'main');
 const manifestPath = path.join(androidMainDir, 'AndroidManifest.xml');
-const javaPkgDir = path.join(androidMainDir, 'java', 'com', 'daydock', 'app');
+const javaPkgDir = path.join(androidMainDir, 'java', 'io', 'github', 'apteka81', 'daydock');
 const mainActivityPath = path.join(javaPkgDir, 'MainActivity.kt');
 const bridgeSrcPath = path.join(rootDir, 'src-tauri', 'android-bridge', 'CalendarBridge.kt');
 const bridgeDestPath = path.join(javaPkgDir, 'CalendarBridge.kt');
@@ -22,13 +22,14 @@ if (!fs.existsSync(androidMainDir)) {
 // 1. Copy CalendarBridge.kt into the generated Android app package
 fs.mkdirSync(javaPkgDir, { recursive: true });
 fs.copyFileSync(bridgeSrcPath, bridgeDestPath);
-console.log('[DayDock Android] Copied CalendarBridge.kt');
+console.log('[DayDock Android] Copied CalendarBridge.kt to io.github.apteka81.daydock');
 
-// 2. Inject permissions into AndroidManifest.xml (idempotently)
+// 2. Inject permissions and cleartext LAN NAS traffic flag into AndroidManifest.xml (idempotently)
 if (fs.existsSync(manifestPath)) {
   let manifest = fs.readFileSync(manifestPath, 'utf8');
   const requiredPermissions = [
     '<uses-permission android:name="android.permission.READ_CALENDAR" />',
+    '<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />',
     '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
     '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />',
   ];
@@ -45,8 +46,13 @@ if (fs.existsSync(manifestPath)) {
     );
   }
 
-  // Enable cleartext HTTP traffic for local LAN NAS WebDAV servers (e.g. http://192.168.x.x:5005)
-  if (!manifest.includes('android:usesCleartextTraffic')) {
+  // Force cleartext HTTP traffic = true for local LAN NAS WebDAV servers (even in release APK)
+  if (manifest.includes('android:usesCleartextTraffic=')) {
+    manifest = manifest.replace(
+      /android:usesCleartextTraffic="[^"]*"/,
+      'android:usesCleartextTraffic="true"'
+    );
+  } else {
     manifest = manifest.replace(
       /<application\b/,
       '<application\n        android:usesCleartextTraffic="true"'
@@ -54,40 +60,67 @@ if (fs.existsSync(manifestPath)) {
   }
 
   fs.writeFileSync(manifestPath, manifest, 'utf8');
-  console.log('[DayDock Android] Updated AndroidManifest.xml with calendar/storage permissions');
+  console.log('[DayDock Android] Updated AndroidManifest.xml (MANAGE_EXTERNAL_STORAGE + usesCleartextTraffic=true)');
 }
 
-// 3. Patch MainActivity.kt to register window.DayDockAndroidCalendar
-const mainActivityCode = `package com.daydock.app
+// 3. Patch MainActivity.kt to register window.DayDockAndroidCalendar and dispatch permission updates
+const mainActivityCode = `package io.github.apteka81.daydock
 
 import android.os.Bundle
 import android.webkit.WebView
 
 class MainActivity : TauriActivity() {
+  private var activeWebView: WebView? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
   }
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
+    activeWebView = webView
     webView.addJavascriptInterface(CalendarBridge(this), "DayDockAndroidCalendar")
+  }
+
+  private fun notifyPermissionsUpdated() {
+    activeWebView?.post {
+      activeWebView?.evaluateJavascript(
+        "window.dispatchEvent(new Event('daydock-permissions-updated'));",
+        null
+      )
+    }
+  }
+
+  override fun onRequestPermissionsResult(
+    requestCode: Int,
+    permissions: Array<out String>,
+    grantResults: IntArray
+  ) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    notifyPermissionsUpdated()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    // Refresh UI when returning from Android Settings (e.g. All Files Access screen)
+    notifyPermissionsUpdated()
   }
 }
 `;
 fs.writeFileSync(mainActivityPath, mainActivityCode, 'utf8');
-console.log('[DayDock Android] Patched MainActivity.kt with DayDockAndroidCalendar WebView bridge');
+console.log('[DayDock Android] Patched MainActivity.kt with DayDockAndroidCalendar + permission event hooks');
 
 // 4. Preserve @JavascriptInterface methods in R8/ProGuard release builds
 const keepRule = `
 # Keep DayDock native Android CalendarContract bridge
 -keepattributes JavascriptInterface
--keepclassmembers class com.daydock.app.CalendarBridge {
+-keepclassmembers class io.github.apteka81.daydock.CalendarBridge {
     @android.webkit.JavascriptInterface <methods>;
 }
 `;
 if (fs.existsSync(proguardPath)) {
   const existing = fs.readFileSync(proguardPath, 'utf8');
-  if (!existing.includes('com.daydock.app.CalendarBridge')) {
+  if (!existing.includes('io.github.apteka81.daydock.CalendarBridge')) {
     fs.appendFileSync(proguardPath, keepRule, 'utf8');
     console.log('[DayDock Android] Appended CalendarBridge keep rules to proguard-rules.pro');
   }
