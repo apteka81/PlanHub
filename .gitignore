@@ -1,18 +1,27 @@
-# Node & Web
+# Dependencies & Web Build
 node_modules/
 dist/
 dist-ssr/
-*.local
 .vite/
+*.local
 
-# Gradle & Build
+# Environment & Secrets
+.env*
+*.jks
+*.keystore
+secrets.properties
+local.properties
+
+# Native / Desktop / Legacy Build Outputs
+.kotlin/
 .gradle/
 build/
 **/build/
-local.properties
+src-tauri/target/
 
-# Android Studio / IntelliJ
+# IDE & Editor
 .idea/
+.vscode/
 *.iml
 .navigation/
 captures/
@@ -23,8 +32,3 @@ captures/
 .DS_Store
 Thumbs.db
 *.log
-
-# Secrets / Keys
-*.jks
-*.keystore
-secrets.properties

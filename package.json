@@ -1,8 +1,30 @@
 {
   "name": "daydock",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "Freedom-first, modular local-first schedule & knowledge manager combining Apple Calendar clarity with Obsidian-style Markdown notes",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/apteka81/PlanHub.git"
+  },
+  "homepage": "https://apteka81.github.io/PlanHub/",
+  "keywords": [
+    "daydock",
+    "calendar",
+    "markdown-notes",
+    "obsidian",
+    "local-first",
+    "modular",
+    "plugins",
+    "react",
+    "dexie",
+    "typescript",
+    "pwa",
+    "tauri"
+  ],
+  "author": "DayDock Contributors",
+  "license": "MIT",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
@@ -10,6 +32,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
     "@codemirror/lang-markdown": "^6.3.2",
     "@codemirror/language-data": "^6.5.1",
     "@uiw/react-codemirror": "^4.23.8",
@@ -25,6 +49,7 @@
     "tailwind-merge": "^3.0.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@tailwindcss/vite": "^4.0.7",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.13.4",

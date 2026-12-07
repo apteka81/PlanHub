@@ -1,0 +1,22 @@
+{
+  "name": "DayDock — Modular Schedule & Knowledge Manager",
+  "short_name": "DayDock",
+  "description": "Freedom-first, modular local-first schedule and Markdown knowledge manager.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#6366f1",
+  "icons": [
+    {
+      "src": "./logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
