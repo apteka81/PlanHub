@@ -3,6 +3,7 @@ export type ThemeMode = 'light' | 'dark' | 'amoled';
 export type Language = 'en' | 'ru';
 export type RecurrenceRule = 'none' | 'daily' | 'weekly' | 'monthly';
 export type ActiveView = 'day' | 'week' | 'month' | 'list' | 'notes' | 'settings';
+export type SyncMode = 'none' | 'folder' | 'webdav';
 
 export interface EventBuffer {
   beforeMinutes: number;
@@ -29,6 +30,8 @@ export interface Event {
   recurrence?: RecurrenceRule;
   noteId?: string;
   color?: string;
+  externalId?: string;
+  sourceCalendar?: string;
   isDemo?: boolean;
   createdAt: string;
   updatedAt: string;
@@ -41,9 +44,45 @@ export interface Note {
   path: string; // e.g. "Projects/Roadmap.md" or "Daily/2026-12-08.md"
   tags: string[];
   scheduledDate?: string; // YYYY-MM-DD
+  contentHash?: string;
   isDemo?: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PublicHoliday {
+  date: string; // YYYY-MM-DD
+  name: string;
+  type: string;
+  countryCode: string;
+}
+
+export interface ObsidianVault {
+  name: string;
+  path: string;
+  noteCount: number;
+  source: 'obsidian-config' | 'folder-scan' | 'android-storage';
+}
+
+export interface SyncConfig {
+  mode: SyncMode;
+  folderPath?: string;
+  webdavUrl?: string;
+  webdavUsername?: string;
+  webdavPassword?: string;
+  lastSyncedAt?: string;
+  connectedVaultName?: string;
+}
+
+export interface DiscoveredCalendar {
+  id: string;
+  name: string;
+  accountName?: string;
+  source: 'android' | 'evolution' | 'thunderbird' | 'korganizer' | 'ics-file' | 'ics-url';
+  color: string;
+  eventCount: number;
+  path?: string;
+  events?: Event[];
 }
 
 export interface PluginSettingSchema {
@@ -76,6 +115,8 @@ export interface DayDockPlugin {
 export interface UserSettings {
   theme: ThemeMode;
   language: Language;
+  countryCode: string;
+  showHolidays: boolean;
   accentColor: string;
   weekStart: 'monday' | 'sunday';
   hourScale: number; // 44px to 96px per hour
@@ -83,4 +124,7 @@ export interface UserSettings {
   activeNoteId?: string;
   layers: CalendarLayer[];
   defaultImportKeyword: string;
+  syncConfig: SyncConfig;
+  dismissedMigrationPrompt?: boolean;
+  dismissedObsidianPrompt?: boolean;
 }

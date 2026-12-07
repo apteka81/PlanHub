@@ -1,4 +1,5 @@
 import { CalendarLayer, Event, Language, Note, UserSettings } from '../types';
+import { detectSystemLocaleSync } from '../utils/localeDetection';
 
 export const getDefaultLayers = (lang: Language = 'en'): CalendarLayer[] => [
   {
@@ -20,27 +21,35 @@ export const getDefaultLayers = (lang: Language = 'en'): CalendarLayer[] => [
 ];
 
 export const detectInitialLanguage = (): Language => {
-  if (typeof window !== 'undefined') {
-    const params = new URLSearchParams(window.location.search);
-    const paramLang = params.get('lang');
-    if (paramLang === 'en' || paramLang === 'ru') return paramLang;
-    if (typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('ru')) {
-      return 'ru';
-    }
-  }
-  return 'en';
+  return detectSystemLocaleSync().language;
 };
 
-export const getDefaultSettings = (lang: Language = detectInitialLanguage()): UserSettings => ({
-  theme: 'dark',
-  language: lang,
-  accentColor: '#6366f1',
-  weekStart: 'monday',
-  hourScale: 64,
-  activeView: 'day',
-  layers: getDefaultLayers(lang),
-  defaultImportKeyword: '',
-});
+export const getDefaultSettings = (
+  lang?: Language,
+  countryCode?: string
+): UserSettings => {
+  const detected = detectSystemLocaleSync();
+  const resolvedLang = lang || detected.language;
+  const resolvedCountry = countryCode || detected.countryCode;
+
+  return {
+    theme: 'dark',
+    language: resolvedLang,
+    countryCode: resolvedCountry,
+    showHolidays: true,
+    accentColor: '#6366f1',
+    weekStart: 'monday',
+    hourScale: 64,
+    activeView: 'day',
+    layers: getDefaultLayers(resolvedLang),
+    defaultImportKeyword: '',
+    syncConfig: {
+      mode: 'none',
+    },
+    dismissedMigrationPrompt: false,
+    dismissedObsidianPrompt: false,
+  };
+};
 
 const formatDateISO = (date: Date): string => {
   const year = date.getFullYear();

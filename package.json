@@ -29,16 +29,24 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "lint": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "tauri:android:setup": "node scripts/setup-tauri-android-bridge.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
     "@capacitor/core": "^9.1.1",
     "@codemirror/lang-markdown": "^6.3.2",
     "@codemirror/language-data": "^6.5.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
+    "@tauri-apps/plugin-http": "^2.10.0",
+    "@tauri-apps/plugin-os": "^2.4.0",
     "@uiw/react-codemirror": "^4.23.8",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
+    "date-holidays": "^3.40.1",
     "dexie": "^4.0.10",
     "dexie-react-hooks": "^1.1.7",
     "framer-motion": "^12.4.7",
@@ -51,6 +59,7 @@
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
     "@tailwindcss/vite": "^4.0.7",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.13.4",
     "@types/react": "^19.0.8",

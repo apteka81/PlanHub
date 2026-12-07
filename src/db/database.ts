@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { Event, Language, Note, UserSettings } from '../types';
+import { detectSystemLocaleAsync } from '../utils/localeDetection';
 import {
-  detectInitialLanguage,
   getDefaultLayers,
   getDefaultSettings,
   getSeedEvents,
@@ -37,12 +37,19 @@ export async function initializeDatabase(): Promise<UserSettings> {
   const existingSettings = await db.settings.toArray();
   const settingsMap = new Map(existingSettings.map((item) => [item.key, item.value]));
 
+  const detected = await detectSystemLocaleAsync();
+
   const initialLang: Language =
     settingsMap.get('language') === 'en' || settingsMap.get('language') === 'ru'
       ? settingsMap.get('language')
-      : detectInitialLanguage();
+      : detected.language;
 
-  const defaults = getDefaultSettings(initialLang);
+  const initialCountry: string =
+    typeof settingsMap.get('countryCode') === 'string' && settingsMap.get('countryCode').length === 2
+      ? settingsMap.get('countryCode')
+      : detected.countryCode;
+
+  const defaults = getDefaultSettings(initialLang, initialCountry);
 
   // Fill any missing default settings (also migrates seamlessly from earlier versions)
   for (const [key, value] of Object.entries(defaults)) {

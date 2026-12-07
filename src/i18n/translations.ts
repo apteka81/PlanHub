@@ -21,6 +21,9 @@ export interface Translations {
   };
   calendar: {
     allLayers: string;
+    holidaysLayer: string;
+    holidaysTooltip: string;
+    publicHolidayBadge: string;
     dailyNote: string;
     createDailyNote: string;
     clickToAdd: string;
@@ -33,6 +36,12 @@ export interface Translations {
     createFirstEvent: string;
     repeats: Record<'none' | 'daily' | 'weekly' | 'monthly', string>;
     moreEvents: string;
+    migrateBannerText: string;
+    migrateBannerCta: string;
+    obsidianBannerFound: string;
+    obsidianConnectBtn: string;
+    obsidianImportBtn: string;
+    dismiss: string;
   };
   eventModal: {
     createTitle: string;
@@ -83,6 +92,55 @@ export interface Translations {
     importBtn: string;
     emptyNotice: string;
   };
+  migration: {
+    title: string;
+    subtitle: string;
+    deviceTab: string;
+    icsFileTab: string;
+    icsUrlTab: string;
+    scanBtn: string;
+    grantPermissionBtn: string;
+    permissionHint: string;
+    noDeviceCalendars: string;
+    icsUploadPrompt: string;
+    icsUrlPlaceholder: string;
+    fetchUrlBtn: string;
+    targetLayerLabel: string;
+    eventsLabel: string;
+    importSelectedBtn: string;
+    cancel: string;
+    resultImported: string;
+    resultSkipped: string;
+    fetchError: string;
+  };
+  sync: {
+    title: string;
+    subtitle: string;
+    obsidianTitle: string;
+    scanObsidianBtn: string;
+    obsidianFoundPrefix: string;
+    notesCountSuffix: string;
+    connectTwoWayBtn: string;
+    importCopyBtn: string;
+    noVaultsFound: string;
+    importMdFilesBtn: string;
+    modeOff: string;
+    modeFolder: string;
+    modeWebdav: string;
+    folderPathLabel: string;
+    folderPathPlaceholder: string;
+    pickFolderBtn: string;
+    folderHint: string;
+    webdavUrlLabel: string;
+    webdavUrlPlaceholder: string;
+    webdavUserLabel: string;
+    webdavPassLabel: string;
+    webdavHint: string;
+    syncNowBtn: string;
+    syncing: string;
+    lastSyncedLabel: string;
+    conflictNote: string;
+  };
   notes: {
     allNotes: string;
     newNote: string;
@@ -113,6 +171,8 @@ export interface Translations {
     subtitle: string;
     appearanceTitle: string;
     languageLabel: string;
+    countryLabel: string;
+    holidaysToggleLabel: string;
     themeLabel: string;
     themeLight: string;
     themeDark: string;
@@ -127,6 +187,9 @@ export interface Translations {
     modulesTitle: string;
     modulesSubtitle: string;
     moduleSettingsLabel: string;
+    migrationCardTitle: string;
+    migrationCardSubtitle: string;
+    openMigrationBtn: string;
     dataTitle: string;
     dataDescription: string;
     exportBtn: string;
@@ -162,6 +225,9 @@ const en: Translations = {
   },
   calendar: {
     allLayers: 'All',
+    holidaysLayer: 'Holidays',
+    holidaysTooltip: 'Toggle offline Public Holidays layer',
+    publicHolidayBadge: 'Public Holiday',
     dailyNote: 'Daily Note',
     createDailyNote: 'Create Daily Note',
     clickToAdd: 'Click any slot to add an event',
@@ -179,6 +245,12 @@ const en: Translations = {
       monthly: 'Monthly',
     },
     moreEvents: 'more',
+    migrateBannerText: 'Bring your existing schedule from Google, Samsung, Evolution, or .ics files without duplicates.',
+    migrateBannerCta: 'Import Calendars',
+    obsidianBannerFound: 'Obsidian vault detected:',
+    obsidianConnectBtn: 'Connect (2-way .md sync)',
+    obsidianImportBtn: 'Import copy',
+    dismiss: 'Dismiss',
   },
   eventModal: {
     createTitle: 'New Event',
@@ -229,6 +301,55 @@ const en: Translations = {
     importBtn: 'Import to Calendar',
     emptyNotice: 'Enter a keyword and upload a file to preview extracted events.',
   },
+  migration: {
+    title: 'Import from Other Calendars',
+    subtitle: 'Migrate events from Android, Linux desktop calendars, .ics files, or CalDAV/ICS links without duplicates',
+    deviceTab: 'Device Calendars',
+    icsFileTab: '.ics Files',
+    icsUrlTab: 'ICS / CalDAV Link',
+    scanBtn: 'Rescan Device',
+    grantPermissionBtn: 'Grant Calendar Access',
+    permissionHint: 'Allow read-only calendar access to list Google, Samsung, Yandex, and DAVx5 calendars on your device.',
+    noDeviceCalendars: 'No local system calendars detected here. Use .ics file upload or ICS/CalDAV link, or run DayDock on Linux / Android.',
+    icsUploadPrompt: 'Click to select one or more .ics calendar files',
+    icsUrlPlaceholder: 'https://example.com/calendar.ics',
+    fetchUrlBtn: 'Load Feed',
+    targetLayerLabel: 'Import into DayDock layer',
+    eventsLabel: 'events',
+    importSelectedBtn: 'Import Selected',
+    cancel: 'Close',
+    resultImported: 'Imported events:',
+    resultSkipped: 'Duplicates skipped:',
+    fetchError: 'Could not load calendar feed. Check URL or network connection.',
+  },
+  sync: {
+    title: 'Obsidian, NAS Folder & WebDAV Sync',
+    subtitle: 'Sync Markdown notes (with YAML Frontmatter) and events.json across devices — 100% under your control',
+    obsidianTitle: 'Obsidian Vault Auto-Discovery',
+    scanObsidianBtn: 'Scan for Vaults',
+    obsidianFoundPrefix: 'Obsidian vault found:',
+    notesCountSuffix: 'notes',
+    connectTwoWayBtn: 'Connect (2-way sync)',
+    importCopyBtn: 'Import Copy',
+    noVaultsFound: 'No Obsidian vaults auto-detected in standard paths yet. You can select any folder below or import .md files.',
+    importMdFilesBtn: 'Import .md Files',
+    modeOff: 'Local Only',
+    modeFolder: 'Folder / NAS Mount',
+    modeWebdav: 'WebDAV (NAS)',
+    folderPathLabel: 'Sync Directory (Local, Obsidian Vault, or /mnt / gvfs NAS mount)',
+    folderPathPlaceholder: '/home/user/Obsidian/Vault or /mnt/nas/daydock',
+    pickFolderBtn: 'Browse...',
+    folderHint: 'Works with local folders, Obsidian vaults, and mounted SMB/NFS shares on Linux & Android.',
+    webdavUrlLabel: 'WebDAV Server URL (Synology, Nextcloud, TrueNAS)',
+    webdavUrlPlaceholder: 'https://nas.local:5006/daydock',
+    webdavUserLabel: 'Username',
+    webdavPassLabel: 'Password',
+    webdavHint: 'Direct WebDAV sync without OS mounting — works on both Android and Linux.',
+    syncNowBtn: 'Sync Now',
+    syncing: 'Syncing...',
+    lastSyncedLabel: 'Last synced:',
+    conflictNote: 'Offline edits are reconciled by mtime & SHA-256 hash. Simultaneous conflicts are safely saved as note.conflict-YYYY-MM-DD.md.',
+  },
   notes: {
     allNotes: 'Notes',
     newNote: 'New',
@@ -257,8 +378,10 @@ const en: Translations = {
   settings: {
     title: 'Modules & Settings',
     subtitle: 'Keep the base minimal and enable only the modules you need',
-    appearanceTitle: 'Appearance & Language',
+    appearanceTitle: 'Appearance, Language & Region',
     languageLabel: 'Interface Language',
+    countryLabel: 'Country (Offline Public Holidays)',
+    holidaysToggleLabel: 'Show Public Holidays layer in Calendar',
     themeLabel: 'Theme',
     themeLight: 'Light',
     themeDark: 'Dark',
@@ -273,6 +396,9 @@ const en: Translations = {
     modulesTitle: 'Modular Ecosystem',
     modulesSubtitle: 'Toggle built-in capabilities on or off — changes apply immediately',
     moduleSettingsLabel: 'Module Options',
+    migrationCardTitle: 'Import from Other Calendars',
+    migrationCardSubtitle: 'Migrate from Google, Samsung, Yandex, Evolution, Thunderbird, KOrganizer, or .ics feeds with duplicate detection',
+    openMigrationBtn: 'Open Import Wizard',
     dataTitle: 'Local-First Data & Sandbox',
     dataDescription: 'Everything stays on your device in IndexedDB as clean structured data and Markdown. Export or restore anytime.',
     exportBtn: 'Export Backup (JSON)',
@@ -308,6 +434,9 @@ const ru: Translations = {
   },
   calendar: {
     allLayers: 'Все',
+    holidaysLayer: 'Праздники',
+    holidaysTooltip: 'Показать или скрыть офлайн-слой государственных праздников',
+    publicHolidayBadge: 'Государственный праздник',
     dailyNote: 'Заметка дня',
     createDailyNote: 'Создать заметку дня',
     clickToAdd: 'Нажмите на любой час, чтобы добавить событие',
@@ -325,6 +454,12 @@ const ru: Translations = {
       monthly: 'Каждый месяц',
     },
     moreEvents: 'ещё',
+    migrateBannerText: 'Перенесите события из Google, Samsung, Evolution или .ics-файлов без дубликатов.',
+    migrateBannerCta: 'Импорт календарей',
+    obsidianBannerFound: 'Найдено хранилище Obsidian:',
+    obsidianConnectBtn: 'Подключить (.md синхронизация)',
+    obsidianImportBtn: 'Импортировать копию',
+    dismiss: 'Скрыть',
   },
   eventModal: {
     createTitle: 'Новое событие',
@@ -375,6 +510,55 @@ const ru: Translations = {
     importBtn: 'Добавить в календарь',
     emptyNotice: 'Укажите фильтр и выберите файл, чтобы увидеть предпросмотр событий.',
   },
+  migration: {
+    title: 'Импорт из других календарей',
+    subtitle: 'Перенос событий из календарей Android, Linux (Evolution, Thunderbird, KOrganizer), файлов .ics или по ссылке CalDAV/ICS без дублей',
+    deviceTab: 'Календари устройства',
+    icsFileTab: 'Файлы .ics',
+    icsUrlTab: 'Ссылка ICS / CalDAV',
+    scanBtn: 'Сканировать снова',
+    grantPermissionBtn: 'Разрешить доступ к календарю',
+    permissionHint: 'Разрешите чтение системных календарей (Google, Samsung, Яндекс, DAVx5), чтобы выбрать события для переноса.',
+    noDeviceCalendars: 'Системные календари не обнаружены. Загрузите файл .ics, укажите ссылку ICS/CalDAV или откройте нативное приложение DayDock (Linux / Android).',
+    icsUploadPrompt: 'Нажмите, чтобы выбрать один или несколько файлов .ics',
+    icsUrlPlaceholder: 'https://example.com/calendar.ics',
+    fetchUrlBtn: 'Загрузить ленту',
+    targetLayerLabel: 'Слой DayDock для переноса',
+    eventsLabel: 'событий',
+    importSelectedBtn: 'Перенести выбранные',
+    cancel: 'Закрыть',
+    resultImported: 'Перенесено событий:',
+    resultSkipped: 'Пропущено дубликатов:',
+    fetchError: 'Не удалось загрузить календарь по ссылке. Проверьте URL и подключение.',
+  },
+  sync: {
+    title: 'Obsidian, Сетевая папка (NAS) и WebDAV',
+    subtitle: 'Двусторонняя синхронизация заметок (.md с YAML Frontmatter) и расписания (events.json) без облачной зависимости',
+    obsidianTitle: 'Автопоиск хранилищ Obsidian',
+    scanObsidianBtn: 'Найти Vault',
+    obsidianFoundPrefix: 'Найдено хранилище Obsidian:',
+    notesCountSuffix: 'заметок',
+    connectTwoWayBtn: 'Подключить (2-way .md)',
+    importCopyBtn: 'Импортировать копию',
+    noVaultsFound: 'Хранилища Obsidian в стандартных папках пока не найдены. Вы можете указать папку вручную ниже или импортировать .md файлы.',
+    importMdFilesBtn: 'Импорт .md файлов',
+    modeOff: 'Только локально',
+    modeFolder: 'Папка / NAS Mount',
+    modeWebdav: 'WebDAV (NAS)',
+    folderPathLabel: 'Папка синхронизации (локальная, Obsidian Vault или /mnt / gvfs шара)',
+    folderPathPlaceholder: '/home/user/Obsidian/Vault или /mnt/nas/daydock',
+    pickFolderBtn: 'Выбрать...',
+    folderHint: 'Поддерживает локальные каталоги, Obsidian Vault и примонтированные SMB/NFS папки на Linux и Android.',
+    webdavUrlLabel: 'URL WebDAV-сервера (Synology, Nextcloud, TrueNAS)',
+    webdavUrlPlaceholder: 'https://nas.local:5006/daydock',
+    webdavUserLabel: 'Логин',
+    webdavPassLabel: 'Пароль',
+    webdavHint: 'Прямое подключение к NAS без монтирования — работает на Android и Linux.',
+    syncNowBtn: 'Синхронизировать',
+    syncing: 'Синхронизация...',
+    lastSyncedLabel: 'Последняя синхронизация:',
+    conflictNote: 'Сверка по mtime и SHA-256 хэшу: при одновременных правках в офлайне создаётся безопасная копия note.conflict-YYYY-MM-DD.md.',
+  },
   notes: {
     allNotes: 'Заметки',
     newNote: 'Новая',
@@ -403,8 +587,10 @@ const ru: Translations = {
   settings: {
     title: 'Модули и Настройки',
     subtitle: 'Чистая основа из коробки — включайте только нужные модули',
-    appearanceTitle: 'Оформление и Язык',
+    appearanceTitle: 'Оформление, Язык и Регион',
     languageLabel: 'Язык интерфейса',
+    countryLabel: 'Страна (Офлайн-праздники)',
+    holidaysToggleLabel: 'Показывать слой «Праздники» в календаре',
     themeLabel: 'Тема',
     themeLight: 'Светлая',
     themeDark: 'Тёмная',
@@ -419,6 +605,9 @@ const ru: Translations = {
     modulesTitle: 'Модульная экосистема',
     modulesSubtitle: 'Включайте и настраивайте встроенные модули — изменения применяются мгновенно',
     moduleSettingsLabel: 'Параметры модуля',
+    migrationCardTitle: 'Импорт из других календарей',
+    migrationCardSubtitle: 'Перенос из Google, Samsung, Яндекс, Evolution, Thunderbird, KOrganizer или .ics без дубликатов',
+    openMigrationBtn: 'Открыть мастер импорта',
     dataTitle: 'Локальные данные и Демо-песочница',
     dataDescription: 'Все данные хранятся только на вашем устройстве в IndexedDB и формате Markdown. Вы можете сделать резервную копию в любой момент.',
     exportBtn: 'Экспорт бэкапа (JSON)',
