@@ -1,6 +1,7 @@
 # Dependencies & Web Build
 node_modules/
 dist/
+dist-apk/
 dist-ssr/
 .vite/
 *.local

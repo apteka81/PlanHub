@@ -98,6 +98,7 @@ fn scan_ics_directory(
 
 #[tauri::command]
 pub fn discover_linux_calendars() -> Result<Vec<DiscoveredCalendar>, String> {
+    #[allow(unused_mut)]
     let mut calendars: Vec<DiscoveredCalendar> = Vec::new();
 
     #[cfg(not(target_os = "android"))]
